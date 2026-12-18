@@ -1,5 +1,5 @@
 #pragma once
-#ifdef MINUTKA_LAYER
+#ifdef LEO_LAYER
 #include <wayland-client.h>
 #include "layer-client.h"
 #include <vector>
@@ -76,7 +76,7 @@ struct Layer {
             closed = false;
             role = zwlr_layer_shell_v1_get_layer_surface(
                 shell, surface, screen < int(outputs.size()) ? outputs[screen].second : nullptr,
-                p.top ? 2 : 1, "minutka");
+                p.top ? 2 : 1, "leo");
             static const zwlr_layer_surface_v1_listener listener = {
                 [](void *data, zwlr_layer_surface_v1 *role, uint32_t serial, uint32_t, uint32_t) {
                     zwlr_layer_surface_v1_ack_configure(role, serial);

@@ -7,15 +7,15 @@ mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 test ! -x /usr/bin/g++
 mkdir /tmp/portable
-cp /out/minutka /tmp/portable/
+cp /out/leo /tmp/portable/
 cd /tmp/portable
 xvfb-run -a sh -ec '
 openbox >/tmp/ob 2>&1 &
 sleep .5
-./minutka 60 &
+./leo 60 &
 p=$!
 sleep 2
-xdotool search --onlyvisible --name Minutka
+xdotool search --onlyvisible --name leo
 kill "$p"; wait "$p" || true
 '
 sh /out/install.sh
@@ -23,15 +23,15 @@ export PATH="$HOME/.local/bin:$PATH"
 xvfb-run -a dbus-run-session sh -ec '
 openbox >/tmp/ob 2>&1 &
 sleep .5
-gio launch "$HOME/.local/share/applications/minutka.desktop"
+gio launch "$HOME/.local/share/applications/leo.desktop"
 sleep 2
-xdotool search --onlyvisible --name Minutka
-sh -ec "command -v minutka && minutka --toggle"
+xdotool search --onlyvisible --name leo
+sh -ec "command -v leo && leo --toggle"
 sleep .5
-if xdotool search --onlyvisible --name Minutka; then exit 1;fi
-minutka
+if xdotool search --onlyvisible --name leo; then exit 1;fi
+leo
 sleep .5
-xdotool search --onlyvisible --name Minutka
+xdotool search --onlyvisible --name leo
 '
 sh /out/install.sh remove
 echo "portable, desktop, PATH and uninstall OK"

@@ -11,14 +11,14 @@ sleep 1
 export WAYLAND_DISPLAY=$(basename "$(find "$XDG_RUNTIME_DIR" -type s -name 'wayland-*' | head -1)")
 export SDL_VIDEODRIVER=wayland
 if [ "${PORTAL_TEST:-}" = 1 ]; then python3 /src/portal-test.py; exit; fi
-/tmp/b/minutka 15 &
+/tmp/b/leo 15 &
 pid=$!
 sleep 2
 grim /tmp/shown.png
-/tmp/b/minutka --toggle
+/tmp/b/leo --toggle
 sleep 1
 grim /tmp/hidden.png
-/tmp/b/minutka
+/tmp/b/leo
 sleep 1
 grim /tmp/returned.png
 kill "$pid"

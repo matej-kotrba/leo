@@ -1,5 +1,5 @@
 #pragma once
-#ifdef MINUTKA_PORTAL
+#ifdef LEO_PORTAL
 #include <gio/gio.h>
 struct Portal {
     static constexpr auto bus = "org.freedesktop.portal.Desktop";
@@ -46,7 +46,7 @@ struct Portal {
                     GVariantBuilder opts;
                     g_variant_builder_init(&opts, G_VARIANT_TYPE_VARDICT);
                     g_variant_builder_add(&opts, "{sv}", "description",
-                                          g_variant_new_string("Zobrazit nebo skrýt Minutku"));
+                                          g_variant_new_string("Show or hide leo"));
                     g_variant_builder_add(&opts, "{sv}", "preferred_trigger",
                                           g_variant_new_string(p.trigger.c_str()));
                     GVariantBuilder shortcuts;
@@ -119,7 +119,7 @@ struct Portal {
             std::string(m & 1 ? "CTRL+" : "") + (m & 2 ? "ALT+" : "") + (m & 4 ? "SHIFT+" : "") + char(k);
         GVariantBuilder opts;
         g_variant_builder_init(&opts, G_VARIANT_TYPE_VARDICT);
-        std::string token = "minutka" + std::to_string(++serial);
+        std::string token = "leo" + std::to_string(++serial);
         g_variant_builder_add(&opts, "{sv}", "session_handle_token", g_variant_new_string(token.c_str()));
         return send("CreateSession", g_variant_new("(a{sv})", &opts));
     }

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Minutka
-Comment=Plovoucí odpočet
-Exec=minutka
-Icon=minutka
+Name=leo
+Comment=Floating countdown timer
+Exec=leo
+Icon=leo
 Categories=Utility;Clock;
 Terminal=false

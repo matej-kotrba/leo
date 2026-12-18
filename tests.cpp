@@ -32,7 +32,7 @@ int main() {
         t.stop();
         assert(!t.tick(t.end) && t.state == Timer::Pick);
     }
-    auto path = std::filesystem::temp_directory_path() / "minutka-pref-test.txt";
+    auto path = std::filesystem::temp_directory_path() / "leo-pref-test.txt";
     Pref p;
     p.choice = 4;
     p.volume = 55;

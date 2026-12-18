@@ -12,17 +12,17 @@ sleep 1
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 sleep 1
-id=$(xdotool search --onlyvisible --name '^Minutka$' | head -1)
+id=$(xdotool search --onlyvisible --name '^leo$' | head -1)
 xprop -id "$id" _NET_WM_STATE | grep ABOVE
 xdotool getwindowgeometry "$id"
 editor=$(xdotool search --name '^Editor$' | head -1)
 xdotool windowactivate --sync "$editor"
 xdotool key ctrl+alt+m
 sleep .5
-if xdotool search --onlyvisible --name '^Minutka$'; then echo 'shortcut failed'; exit 1; fi
-/tmp/b/minutka
+if xdotool search --onlyvisible --name '^leo$'; then echo 'shortcut failed'; exit 1; fi
+/tmp/b/leo
 sleep .5
-xdotool search --onlyvisible --name '^Minutka$'
+xdotool search --onlyvisible --name '^leo$'
 xdotool getactivewindow getwindowname | grep Editor
 xdotool mousemove --window "$id" 35 35
 sleep .4
@@ -34,10 +34,10 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
  sleep 1
 done
 xdotool getactivewindow getwindowname | grep Editor
-xdotool getwindowname "$id" | grep 'Spustit znovu'
+xdotool getwindowname "$id" | grep 'Restart'
 test "$(grep -c '^abc$' /tmp/typed)" = 10
 echo '30 letters and 10 returns delivered'
 xdotool mousemove --window "$id" 25 25 click 1
 sleep .4
-xdotool getwindowname "$id" | grep Minutka
+xdotool getwindowname "$id" | grep leo
 echo 'restart OK'

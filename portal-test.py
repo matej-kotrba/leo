@@ -10,7 +10,7 @@ bus = dbus.SessionBus()
 name = dbus.service.BusName("org.freedesktop.portal.Desktop", bus, do_not_queue=True)
 iface = "org.freedesktop.portal.GlobalShortcuts"
 root = "/org/freedesktop/portal/desktop"
-session = root + "/session/test/minutka"
+session = root + "/session/test/leo"
 loop = GLib.MainLoop()
 passed = False
 
@@ -66,7 +66,7 @@ create = Request(bus, root+"/request/test/create")
 bind = Request(bus, root+"/request/test/bind")
 mock = Mock(bus, root)
 GLib.timeout_add(8000, loop.quit)
-app = subprocess.Popen(["/tmp/b/minutka","15"])
+app = subprocess.Popen(["/tmp/b/leo","15"])
 try:
     loop.run()
     assert passed and app.poll() is None

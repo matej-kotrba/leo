@@ -171,7 +171,7 @@ Canvas paint(Ms now, float scale) {
     if (state == Timer::Pick && !settings) {
         panel(0, 0, W, H, 26);
         c.icon(18, 14, 36);
-        c.label(134, 32, "Kolik minut?", 18, t.ink);
+        c.label(134, 32, "How many minutes?", 18, t.ink);
         for (int i = 0; i < 6; i++)
             button(
                 16 + i % 3 * 105, 61 + i / 3 * 48, 98, 41, to_string(lengths[i]), i == pref.choice,
@@ -203,22 +203,22 @@ Canvas paint(Ms now, float scale) {
     panel(0, y, W, H - y, 19);
     if (!settings) {
         if (state == Timer::Done)
-            button(10, y + 9, 160, 34, "Změnit čas", false, [] {
+            button(10, y + 9, 160, 34, "Change time", false, [] {
                 timerModel.stop();
                 collapse();
             });
         else {
-            button(8, y + 9, 95, 34, state == Timer::Pause ? "Pokračovat" : "Pauza", true,
+            button(8, y + 9, 95, 34, state == Timer::Pause ? "Resume" : "Pause", true,
                    [] { timerModel.pause(nowMs()); });
             button(109, y + 9, 64, 34, "Stop", false, [] {
                 timerModel.stop();
                 collapse();
             });
-            button(179, y + 9, 63, 34, "Skrýt", false, [] {
+            button(179, y + 9, 63, 34, "Hide", false, [] {
                 timerModel.hidden = true;
                 collapse();
             });
-            button(248, y + 9, 76, 34, "Nastavit", false, [] {
+            button(248, y + 9, 76, 34, "Settings", false, [] {
                 settings = true;
                 focusIndex = 0;
             });
@@ -226,9 +226,9 @@ Canvas paint(Ms now, float scale) {
         return c;
     }
     auto title = [&](int offset, string text) { c.label(76, y + offset, text, 15, t.ink); };
-    title(23, "Vzhled");
-    button(188, y + 9, 105, 29, "Hotovo", true, [] { collapse(); });
-    button(301, y + 9, 104, 29, "Ukončit", false, [] { running = false; });
+    title(23, "Appearance");
+    button(188, y + 9, 105, 29, "Done", true, [] { collapse(); });
+    button(301, y + 9, 104, 29, "Quit", false, [] { running = false; });
     for (int i = 0; i < 3; i++) {
         int l = 13 + i * 133;
         button(l, y + 48, 126, 82, "", false, [i] { pref.style = i; });
@@ -236,23 +236,23 @@ Canvas paint(Ms now, float scale) {
             c.box(l + 30, y + 124, 66, 3, 1.5, t.fill);
         double frac = preview == 0 ? 1 : preview == 1 ? .5 : .05;
         c.widget(l + 63, y + 78, i, frac, ceil(frac * lengths[pref.choice]), .66, false);
-        c.label(l + 63, y + 111, vector<string>{"Kruh", "Kapsle", "Kostky"}[i], 13, t.ink);
+        c.label(l + 63, y + 111, vector<string>{"Ring", "Capsule", "Blocks"}[i], 13, t.ink);
         button(l, y + 138, 126, 27, vector<string>{"100 %", "50 %", "5 %"}[i], preview == i,
                [i] { preview = i; });
-        button(l, y + 173, 126, 30, vector<string>{"Máta", "Meruňka", "Šeřík"}[i], pref.color == i,
+        button(l, y + 173, 126, 30, vector<string>{"Mint", "Apricot", "Lilac"}[i], pref.color == i,
                [i] { pref.color = i; });
         c.box(l + 9, y + 182, 12, 12, 6, palettes[i].fill);
         button(l, y + 211, 126, 28, vector<string>{"80 %", "100 %", "125 %"}[i], pref.size == i,
                [i] { pref.size = i; });
     }
-    title(260, "Umístění");
+    title(260, "Position");
     button(144, y + 246, 123, 28, "Monitor " + to_string(pref.screen + 1), false, [] {
         pref.screen = (pref.screen + 1) % screenCount;
         moved = false;
     });
-    button(276, y + 246, 129, 28, "Vždy nahoře", pref.top, [] { pref.top = !pref.top; });
+    button(276, y + 246, 129, 28, "Always on top", pref.top, [] { pref.top = !pref.top; });
     for (int i = 0; i < 3; i++)
-        button(13 + i * 95, y + 280, 88, 28, vector<string>{"Vlevo", "Střed", "Vpravo"}[i], pref.anchor == i,
+        button(13 + i * 95, y + 280, 88, 28, vector<string>{"Left", "Center", "Right"}[i], pref.anchor == i,
                [i] {
                    pref.anchor = i;
                    moved = false;
@@ -262,32 +262,32 @@ Canvas paint(Ms now, float scale) {
         moved = false;
     });
     c.label(209, y + 323,
-            wayland && !layer.surface ? "Wayland řídí polohu i připnutí. Použijte pravidlo okna." : "", 11,
+            wayland && !layer.surface ? "Use a Wayland window rule for position and pinning." : "", 11,
             t.ink);
-    title(350, "Zvuk");
-    button(144, y + 336, 123, 28, "Ztlumit", pref.mute, [] { pref.mute = !pref.mute; });
-    button(276, y + 336, 129, 28, "Přehrát ukázku", false, sound, 12);
+    title(350, "Sound");
+    button(144, y + 336, 123, 28, "Mute", pref.mute, [] { pref.mute = !pref.mute; });
+    button(276, y + 336, 129, 28, "Play sample", false, sound, 12);
     button(13, y + 371, 78, 27, "−", false, [] { pref.volume = max(0, pref.volume - 5); });
     c.box(102, y + 382, 155, 6, 3, t.empty);
     if (pref.volume)
         c.box(102, y + 382, 1.55 * pref.volume, 6, 3, t.fill);
     c.label(292, y + 385, to_string(pref.volume) + " %", 13, t.ink);
     button(327, y + 371, 78, 27, "+", false, [] { pref.volume = min(100, pref.volume + 5); });
-    title(421, "Zkratka");
+    title(421, "Shortcut");
     string shortcut = pref.key ? string(pref.mods & 1 ? "Ctrl+" : "") + (pref.mods & 2 ? "Alt+" : "") +
                                      (pref.mods & 4 ? "Shift+" : "") + char(pref.key)
-                               : "Vypnuto";
+                               : "Off";
     button(
-        133, y + 407, 147, 29, recording ? "Stiskněte…" : shortcut, recording, [] { recording = true; }, 12);
-    button(285, y + 407, 120, 29, "Vypnout", false, [] { changeKey(0, 0); });
-    button(13, y + 445, 117, 30, "Výchozí", false, [] { changeKey('M', 3); });
+        133, y + 407, 147, 29, recording ? "Press keys…" : shortcut, recording, [] { recording = true; }, 12);
+    button(285, y + 407, 120, 29, "Disable", false, [] { changeKey(0, 0); });
+    button(13, y + 445, 117, 30, "Default", false, [] { changeKey('M', 3); });
     c.label(268, y + 460,
-            wayland && !portal.request.empty() ? "Čekám na schválení"
-            : wayland && conflict              ? "Přiřaďte minutka --toggle v systému"
-            : conflict                         ? "Nelze přiřadit. Zkuste jinou zkratku."
-                                               : "Ctrl nebo Alt + písmeno",
+            wayland && !portal.request.empty() ? "Awaiting approval"
+            : wayland && conflict              ? "Bind leo --toggle in system settings"
+            : conflict                         ? "Try a different shortcut."
+                                               : "Ctrl or Alt + a letter",
             12, t.ink);
-    c.label(209, y + 488, "Minutka", 10, t.fill);
+    c.label(209, y + 488, "leo", 10, t.fill);
     return c;
 }
 SDL_Surface *surface(Canvas &c) {
@@ -380,7 +380,7 @@ void draw(Ms now) {
     SDL_DestroyTexture(tex);
     SDL_DestroySurface(s);
 }
-#ifdef MINUTKA_CAPTURE
+#ifdef LEO_CAPTURE
 int main(int, char **) {
     for (string name : {"vyber", "beh", "pauza", "konec", "nastaveni", "kapsle", "kostky"}) {
         timerModel = Timer{};
@@ -405,16 +405,16 @@ int main(int, char **) {
 int main(int argc, char **argv) {
     int cmd = argc == 1 ? -1 : argc == 2 ? parse(argv[1]) : -3;
     if (cmd == -3) {
-        const char *message = "Použijte minutka [5 | 10 | 15 | 30 | 45 | 60 | --toggle]";
+        const char *message = "Usage: leo [5 | 10 | 15 | 30 | 45 | 60 | --toggle]";
         cerr << message << endl;
 #ifdef _WIN32
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Minutka", message, nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "leo", message, nullptr);
 #endif
         return 2;
     }
     if (!primary(cmd) || cmd == -2)
         return 0;
-    SDL_SetAppMetadata("Minutka", "0.1", "cz.mako.minutka");
+    SDL_SetAppMetadata("leo", "0.1", "cz.mako.leo");
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
@@ -423,7 +423,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     wayland = string(SDL_GetCurrentVideoDriver()) == "wayland";
-    auto path = SDL_GetPrefPath("Minutka", "Minutka");
+    auto path = SDL_GetPrefPath("leo", "leo");
     if (path) {
         config = string(path) + "settings";
         SDL_free(path);
@@ -438,11 +438,11 @@ int main(int argc, char **argv) {
     if (wayland)
         win = layer.create();
     if (!win)
-        win = SDL_CreateWindow("Minutka", 100, 100,
+        win = SDL_CreateWindow("leo", 100, 100,
                                SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                    SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN);
     if (!win)
-        win = SDL_CreateWindow("Minutka", 100, 100, SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN);
+        win = SDL_CreateWindow("leo", 100, 100, SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN);
     if (!win) {
         cerr << SDL_GetError();
         return 1;
@@ -454,7 +454,7 @@ int main(int argc, char **argv) {
     if (!renderer && layer.surface) {
         layer.surface = nullptr;
         SDL_DestroyWindow(win);
-        win = SDL_CreateWindow("Minutka", 100, 100,
+        win = SDL_CreateWindow("leo", 100, 100,
                                SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                    SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN);
         if (win)
@@ -490,7 +490,7 @@ int main(int argc, char **argv) {
                 drawer = Transition{};
             if (timerModel.state == Timer::Pick && !settings)
                 focusIndex = pref.choice;
-            SDL_SetWindowTitle(win, timerModel.state == Timer::Done ? "Spustit znovu" : "Minutka");
+            SDL_SetWindowTitle(win, timerModel.state == Timer::Done ? "Restart" : "leo");
             pref.save(config);
             if (!morph)
                 place();
@@ -520,7 +520,7 @@ int main(int argc, char **argv) {
                 sound();
             last = now;
             if (before != timerModel.state) {
-                SDL_SetWindowTitle(win, "Spustit znovu");
+                SDL_SetWindowTitle(win, "Restart");
                 if (!settings)
                     collapse();
                 place();

@@ -3,7 +3,7 @@
 int main(int, char **) {
     if (!SDL_Init(SDL_INIT_VIDEO))
         return 1;
-    auto w = SDL_CreateWindow("Minutka", 76, 76,
+    auto w = SDL_CreateWindow("leo", 76, 76,
                               SDL_WINDOW_TRANSPARENT | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_BORDERLESS |
                                   SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_NOT_FOCUSABLE);
     if (!w) {

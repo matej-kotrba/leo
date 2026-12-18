@@ -2,7 +2,7 @@
 #include <SDL3/SDL.h>
 #include "timer.h"
 #include <type_traits>
-#ifdef MINUTKA_PORTAL
+#ifdef LEO_PORTAL
 #include <gio/gio.h>
 #endif
 #include <thread>
@@ -46,7 +46,7 @@ inline Ms systemMs() {
 #endif
 }
 inline Ms nowMs() {
-#ifdef MINUTKA_FAST_TEST
+#ifdef LEO_FAST_TEST
     static Ms start = systemMs();
     return (systemMs() - start) * 30;
 #else
@@ -60,16 +60,16 @@ void post(int cmd) {
     SDL_PushEvent(&event);
 }
 #ifdef _WIN32
-constexpr auto channel = L"Local\\Minutka.Cmd.1";
+constexpr auto channel = L"Local\\leo.Cmd.1";
 HANDLE mutexHandle;
 bool primary(int cmd) {
     mutexHandle = CreateMutexW(nullptr, FALSE, channel);
     if (GetLastError() != ERROR_ALREADY_EXISTS)
         return true;
     for (int i = 0; i < 100; i++) {
-        HWND w = FindWindowW(nullptr, L"Minutka");
+        HWND w = FindWindowW(nullptr, L"leo");
         if (!w)
-            w = FindWindowW(nullptr, L"Spustit znovu");
+            w = FindWindowW(nullptr, L"Restart");
         if (w) {
             PostMessage(w, WM_APP + 112, cmd + 2, 0);
             return false;
@@ -88,7 +88,7 @@ bool WinHook(void *, MSG *msg) {
 #else
 int sockfd = -1;
 bool primary(int cmd) {
-    std::string dir = "/tmp/minutka-" + std::to_string(getuid());
+    std::string dir = "/tmp/leo-" + std::to_string(getuid());
     if (mkdir(dir.c_str(), 0700) && errno != EEXIST)
         return false;
     struct stat st{};
@@ -115,7 +115,7 @@ bool primary(int cmd) {
 #endif
 #ifdef __APPLE__
 // Finder and the Dock send a reopen event to the running bundle.
-BOOL reopenMinutka(id, SEL, id, BOOL) {
+BOOL reopenLeo(id, SEL, id, BOOL) {
     post(-1);
     return NO;
 }
@@ -126,7 +126,7 @@ void installReopen() {
     if (delegate)
         class_addMethod(object_getClass(delegate),
                         sel_registerName("applicationShouldHandleReopen:hasVisibleWindows:"),
-                        reinterpret_cast<IMP>(reopenMinutka), std::is_same_v<BOOL, bool> ? "B@:@B" : "c@:@c");
+                        reinterpret_cast<IMP>(reopenLeo), std::is_same_v<BOOL, bool> ? "B@:@B" : "c@:@c");
 }
 EventHotKeyRef keyRef = nullptr;
 OSStatus keyCallback(EventHandlerCallRef, EventRef e, void *) {
@@ -293,7 +293,7 @@ bool reduceMotion() {
     BOOL enabled = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
     return !enabled;
-#elif defined(MINUTKA_PORTAL)
+#elif defined(LEO_PORTAL)
     auto source = g_settings_schema_source_get_default();
     if (!source)
         return true;

@@ -1,7 +1,7 @@
 { pkgs ? import <nixpkgs> {} }:
 with pkgs;
 stdenv.mkDerivation {
-  pname = "minutka";
+  pname = "leo";
   version = "0.1.0";
   src = lib.cleanSourceWith {
     src = ./.;
@@ -14,9 +14,9 @@ stdenv.mkDerivation {
   cmakeFlags = [ "-DSDL_X11_SHARED=OFF" "-DSDL_WAYLAND_SHARED=OFF" "-DSDL_ALSA_SHARED=OFF" ];
   doCheck = true;
   installPhase = ''
-    install -Dm755 minutka $out/bin/minutka
-    install -Dm644 ../seal.png $out/share/icons/hicolor/1024x1024/apps/minutka.png
-    install -Dm644 ../minutka.desktop $out/share/applications/minutka.desktop
-    substituteInPlace $out/share/applications/minutka.desktop --replace-fail Exec=minutka Exec=$out/bin/minutka
+    install -Dm755 leo $out/bin/leo
+    install -Dm644 ../seal.png $out/share/icons/hicolor/1024x1024/apps/leo.png
+    install -Dm644 ../leo.desktop $out/share/applications/leo.desktop
+    substituteInPlace $out/share/applications/leo.desktop --replace-fail Exec=leo Exec=$out/bin/leo
   '';
 }
