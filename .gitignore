@@ -1,0 +1,6 @@
+/build/
+/win/
+/win-arm/
+/universal/
+/dist/
+.DS_Store
