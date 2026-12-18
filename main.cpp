@@ -155,7 +155,7 @@ Canvas paint(Ms now, float scale, Chime &chime) {
     if (state == Timer::Pick && !settings) {
         panel(0, 0, W, H, 26);
         c.icon(18, 14, 36);
-        c.label(134, 32, "How many minutes?", 18, t.ink);
+        c.label(167.5f, 32, "How many minutes?", 18, t.ink);
         for (int i = 0; i < 6; i++)
             button(
                 16 + i % 3 * 105, 61 + i / 3 * 48, 98, 41, to_string(lengths[i]), i == pref.choice,
@@ -200,7 +200,6 @@ Canvas paint(Ms now, float scale, Chime &chime) {
             });
             button(179, y + 9, 63, 34, "Hide", false, [] {
                 timerModel.hidden = true;
-                collapse();
             });
             button(248, y + 9, 76, 34, "Settings", false, [] {
                 settings = true;
@@ -342,22 +341,22 @@ void draw(Ms now, Chime &chime) {
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
     SDL_RenderClear(renderer);
     float z = .90f + .1f * visibility.value;
-    SDL_FRect dst{(1 - z) * width * pref.anchor / 2, (visibility.value - 1) * 8 * width / W, width * z,
+    SDL_FRect dst{(1 - z) * width * pref.anchor / 2, (1 - z) * height / 2, width * z,
                   height * z};
     if (visibility.value < 1) {
         SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaModFloat(tex, visibility.value);
     }
-    if (!settings && timerModel.state != Timer::Pick && H > baseH && drawer.active) {
+    if (!settings && timerModel.state != Timer::Pick && H > baseH && (drawer.active || !drawer.to)) {
         float edge = baseH * float(height) / H;
-        SDL_FRect top{0, 0, float(width), edge}, panel{0, edge, float(width), height - edge};
-        SDL_RenderTexture(renderer, tex, &top, &top);
+        SDL_FRect top{0, 0, float(width), edge}, src{0, edge, float(width), height - edge};
+        SDL_FRect topDst{dst.x, dst.y, dst.w, edge * z};
+        SDL_RenderTexture(renderer, tex, &top, &topDst);
         float progress = drawer.value;
-        panel.y += (8 * (1 - progress) - 1.4f * sin(3.14159265f * progress)) * width / W;
-        auto src = panel;
-        src.y = edge;
+        float offset = (8 * (1 - progress) - 1.4f * sin(3.14159265f * progress)) * width / W;
+        SDL_FRect panel{dst.x, dst.y + (edge + offset) * z, dst.w, src.h * z};
         SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureAlphaModFloat(tex, progress);
+        SDL_SetTextureAlphaModFloat(tex, progress * visibility.value);
         SDL_RenderTexture(renderer, tex, &src, &panel);
     } else
         SDL_RenderTexture(renderer, tex, nullptr, &dst);
@@ -427,7 +426,7 @@ struct EventLoop {
     void updateTimer(Ms now) {
         if (morph) {
             dirty = true;
-            if (systemMs() - morph >= 230 || timerModel.hidden) {
+            if (systemMs() - morph >= 230 && !timerModel.hidden) {
                 morph = 0;
                 place();
             }
@@ -465,10 +464,18 @@ struct EventLoop {
             visible = false;
             layer.hide();
             SDL_HideWindow(win);
+            // Keep the native window at its original size throughout the fade.
+            // A reversed fade keeps the current layout until it actually hides.
+            collapse();
+            drawer = Transition{};
+            morph = 0;
+            if (timerModel.state == Timer::Pick)
+                focusIndex = pref.choice;
+            place();
             pointerInside = false;
             hoverDeadline = 0;
         }
-        if (!drawer.active && !drawer.to && expanded && !settings) {
+        if (!timerModel.hidden && !drawer.active && !drawer.to && expanded && !settings) {
             expanded = false;
             drawer.value = drawer.to = 1;
             place();
@@ -525,10 +532,22 @@ struct EventLoop {
             commitChanges();
             return;
         }
+        // A global shortcut can deliver its modifier presses to the focused window.
+        if (event.mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI))
+            return;
+        int step = key == SDLK_TAB     ? (event.mod & SDL_KMOD_SHIFT ? -1 : 1)
+                   : key == SDLK_LEFT  ? -1
+                   : key == SDLK_RIGHT ? 1
+                   : key == SDLK_UP    ? -3
+                   : key == SDLK_DOWN  ? 3
+                                     : 0;
+        bool activate = key == SDLK_RETURN || key == SDLK_SPACE;
+        if (!step && !activate)
+            return;
         keyboard = true;
         dirty = true;
         if (!expanded && !settings && timerModel.state != Timer::Pick) {
-            if (timerModel.state == Timer::Done && (key == SDLK_RETURN || key == SDLK_SPACE))
+            if (timerModel.state == Timer::Done && activate)
                 activateButton(0);
             else {
                 expanded = true;
@@ -542,16 +561,10 @@ struct EventLoop {
             return;
         if (focusIndex < 0)
             focusIndex = 0;
-        if (key == SDLK_RETURN || key == SDLK_SPACE) {
+        if (activate) {
             activateButton(focusIndex);
             return;
         }
-        int step = key == SDLK_TAB     ? (event.mod & SDL_KMOD_SHIFT ? -1 : 1)
-                   : key == SDLK_LEFT  ? -1
-                   : key == SDLK_RIGHT ? 1
-                   : key == SDLK_UP    ? -3
-                   : key == SDLK_DOWN  ? 3
-                                     : 0;
         if (!settings && timerModel.state == Timer::Pick && key != SDLK_TAB)
             buttonCount = 6;
         if (!settings && timerModel.state != Timer::Pick && abs(step) == 3)
@@ -562,9 +575,7 @@ struct EventLoop {
     }
 
     void handleEvent(const SDL_Event &e) {
-        if (morph && e.type >= SDL_EVENT_KEY_DOWN && e.type <= SDL_EVENT_MOUSE_WHEEL)
-            return;
-        if (timerModel.hidden && e.type >= SDL_EVENT_MOUSE_MOTION && e.type <= SDL_EVENT_MOUSE_WHEEL)
+        if ((morph || timerModel.hidden) && e.type >= SDL_EVENT_KEY_DOWN && e.type <= SDL_EVENT_MOUSE_WHEEL)
             return;
         switch (e.type) {
         case SDL_EVENT_QUIT:
@@ -583,6 +594,8 @@ struct EventLoop {
                 break;
             }
             timerModel.command(e.user.code, nowMs());
+            if (e.user.code == ToggleVisibility)
+                break;
             pref.choice = timerModel.choice;
             collapse();
             commitChanges();
