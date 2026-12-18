@@ -1,7 +1,13 @@
+#ifndef LeoVersion
+#define LeoVersion "0.1.0"
+#endif
 [Setup]
 AppId=cz.mako.leo
 AppName=leo
-AppVersion=0.1
+AppVersion={#LeoVersion}
+#ifdef LeoArch
+ArchitecturesAllowed={#LeoArch}
+#endif
 DefaultDirName={localappdata}\Programs\leo
 PrivilegesRequired=lowest
 ChangesEnvironment=yes
@@ -13,6 +19,7 @@ Name: "path"; Description: "Add to the user's PATH"; Flags: unchecked
 Name: "login"; Description: "Start at login"; Flags: unchecked
 [Files]
 Source: "leo.exe"; DestDir: "{app}"
+Source: "ThirdPartyNotices.txt"; DestDir: "{app}"; Flags: skipifsourcedoesntexist
 [Icons]
 Name: "{userprograms}\leo"; Filename: "{app}\leo.exe"
 Name: "{userdesktop}\leo"; Filename: "{app}\leo.exe"; Tasks: desktop

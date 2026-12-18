@@ -1,6 +1,19 @@
-# leo 0.1
+# leo
 
 A floating countdown timer that works offline without an account or system notifications.
+
+## Download
+
+Open [GitHub Releases](https://github.com/matej-kotrba/leo/releases) and choose a file under **Assets**. The prebuilt files appear after the first version tag is published. GitHub's **Source code** archives require a compiler.
+
+| Platform | Download |
+| --- | --- |
+| [Windows](#windows) on Intel or AMD | `leo-windows-x64-Setup.exe` or portable `leo-windows-x64.exe` |
+| [Windows](#windows) on ARM | `leo-windows-arm64-Setup.exe` or portable `leo-windows-arm64.exe` |
+| [macOS](#macos) on Apple silicon or Intel | `leo-macos-universal.dmg` |
+| [Linux](#linux) on x86_64 or ARM64 | `leo-linux-x64.tar.gz` or `leo-linux-arm64.tar.gz` |
+
+## Using leo
 
 Choose 5, 10, 15, 30, 45 or 60 minutes. Use the arrow keys to select a duration and Enter or Space to start. Tab and Shift+Tab move between controls. Open the three-dot menu for settings or to quit.
 
@@ -34,7 +47,7 @@ Quitting discards the countdown. Preferences survive uninstall in the SDL user d
 
 ### macOS
 
-Extract the archive and run leo.app directly or drag it to Applications. The bundle targets macOS 13 or later and uses an ad hoc signature without Developer ID or notarization. For command-line access after installing in /Applications, add a symlink in your PATH.
+On macOS 13 or later, open the disk image, drag `leo.app` to Applications and eject the image. You can also copy the app to another folder. The app has an ad hoc signature without Developer ID or notarization, so Gatekeeper may block it. For command-line access after installing in /Applications, add a symlink in your PATH.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -45,11 +58,13 @@ To start at login, add leo to Login Items in System Settings. To uninstall, quit
 
 ### Windows
 
-On 64-bit Windows 10 or 11, choose x64 or ARM64 for your processor and run `leo.exe`. Compatibility is unverified. To build the installer, place the executable beside `leo.iss` and run `ISCC.exe leo.iss` with Inno Setup 6. The installer adds a Start menu entry and offers a desktop shortcut, a user PATH entry and startup at login. Remove it through Installed Apps or delete the portable executable. The installer is untested.
+On 64-bit Windows 10 or 11, double-click the **Setup** file to install for your account. Launch leo from the Start menu. Desktop shortcut, user PATH entry and startup at login are optional. Uninstall through Installed Apps.
+
+For portable use, double-click the executable without `-Setup`. You can rename it to `leo.exe` for the command examples above. Delete it to remove it. Windows builds are unsigned. The installer and ARM64 runtime have not been verified locally.
 
 ### Linux
 
-Extract the archive for your architecture and run `./leo`. The original build was tested on Debian 12. It requires glibc 2.36, X11, libwayland-client and GIO/GLib even when using only one backend. See ldd.txt for startup dependencies. SDL loads additional graphics, audio and system drivers as needed. The timer works without audio.
+Extract the archive, open the extracted `leo` folder and run `./leo` directly or use the included installer below. Releases target Debian 12 with glibc 2.36, X11, libwayland-client and GIO/GLib even when using only one backend. See ldd.txt for startup dependencies. SDL loads additional graphics, audio and system drivers as needed. The timer works without audio.
 
 ```sh
 ./install.sh
@@ -88,6 +103,19 @@ cmake -S . -B "win-$arch" -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR="
 cmake --build "win-$arch" -j 4
 llvm-objdump -p "win-$arch/leo.exe"
 ```
+
+For a local Windows installer, place the built `leo.exe` beside `leo.iss` and run `ISCC.exe leo.iss` with Inno Setup 6.
+
+## Publishing a release
+
+From the commit you want to release, push a new tag matching `vMAJOR.MINOR.PATCH`. For example, to publish version 0.1.0, run
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The [release workflow](.github/workflows/release.yml) uses the tag for the app and installer version. It runs CTest on Windows x64, macOS and both Linux architectures. Windows ARM64 is cross-compiled. Linux also runs the X11 smoke test and checks installation and removal. Only after every build succeeds does the workflow create a GitHub Release with generated notes and the files listed above. Check [Actions](https://github.com/matej-kotrba/leo/actions/workflows/release.yml) for build logs.
 
 ## Sources and licenses
 

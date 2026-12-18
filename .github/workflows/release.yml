@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            arch: x64
+          - runner: windows-2025
+            arch: arm64
+          - runner: macos-15
+            arch: universal
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare release
+        shell: bash
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          mkdir dist
+          cat OFL.txt SDL3-3.2.20/LICENSE.txt > ThirdPartyNotices.txt
+          sed -n '/^This software is available under 2 licenses/,$p' stb_truetype.h >> ThirdPartyNotices.txt
+
+      - name: Build Windows executable and installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $platform = if ($env:ARCH -eq 'arm64') { 'ARM64' } else { 'x64' }
+          cmake -S . -B build -G "Visual Studio 17 2022" -A $platform "-DLEO_VERSION=$env:VERSION"
+          cmake --build build --config Release --parallel 4
+          # The hosted x64 runner cross-compiles ARM64 and cannot run its tests.
+          if ($platform -eq 'x64') {
+            ctest --test-dir build -C Release --output-on-failure
+            Copy-Item ThirdPartyNotices.txt dist
+          }
+          Copy-Item build/Release/leo.exe leo.exe
+          Copy-Item leo.exe "dist/leo-windows-$env:ARCH.exe"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DLeoVersion=$env:VERSION" "/DLeoArch=$env:ARCH" /Odist "/Fleo-windows-$env:ARCH-Setup" leo.iss
+
+      - name: Build universal macOS app and disk image
+        if: runner.os == 'macOS'
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLEO_VERSION="$VERSION" \
+            -DCMAKE_OSX_ARCHITECTURES='arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
+          cmake --build build --parallel 4
+          ctest --test-dir build --output-on-failure
+          mkdir image
+          mv build/leo.app image/
+          cp ThirdPartyNotices.txt image/leo.app/Contents/Resources/
+          lipo image/leo.app/Contents/MacOS/leo -verify_arch arm64 x86_64
+          codesign --force --sign - image/leo.app
+          codesign --verify --strict image/leo.app
+          ln -s /Applications image/Applications
+          hdiutil create -volname leo -srcfolder image -format UDZO dist/leo-macos-universal.dmg
+
+      - name: Build and test Linux archive on Debian 12
+        if: runner.os == 'Linux'
+        run: |
+          mkdir leo
+          cp install.sh seal.png leo.desktop ThirdPartyNotices.txt leo/
+          chmod +x leo/install.sh
+          sed -n '/<copyright>/,/<\/copyright>/p' layer.xml >> leo/ThirdPartyNotices.txt
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/leo:/out" debian:12 \
+            sh -ec 'sh /src/linux-build.sh "-DLEO_VERSION=$1" && sh /src/install-test.sh' sh "$VERSION"
+          tar -czf "dist/leo-linux-$ARCH.tar.gz" leo
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: leo-${{ runner.os }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: leo-*
+          merge-multiple: true
+          path: dist
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "leo $GITHUB_REF_NAME" dist/*

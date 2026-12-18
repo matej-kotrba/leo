@@ -709,7 +709,7 @@ int main(int argc, char **argv) {
     }
     if (!primary(cmd) || cmd == ToggleVisibility)
         return 0;
-    SDL_SetAppMetadata("leo", "0.1", "cz.mako.leo");
+    SDL_SetAppMetadata("leo", LEO_VERSION, "cz.mako.leo");
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
     SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
     SDL_SetHint(SDL_HINT_VIDEO_X11_NET_WM_BYPASS_COMPOSITOR, "0");
