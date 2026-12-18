@@ -10,7 +10,7 @@ trap 'kill "$sp" 2>/dev/null || true' EXIT
 sleep 1
 export WAYLAND_DISPLAY=$(basename "$(find "$XDG_RUNTIME_DIR" -type s -name 'wayland-*' | head -1)")
 export SDL_VIDEODRIVER=wayland
-if [ "${PORTAL_TEST:-}" = 1 ]; then python3 /src/portal-test.py; exit; fi
+if [ "${PORTAL_TEST:-}" = 1 ]; then python3 /src/tests/portal-test.py; exit; fi
 /tmp/b/leo 15 &
 pid=$!
 sleep 2

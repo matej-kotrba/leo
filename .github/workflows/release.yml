@@ -35,8 +35,8 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           mkdir dist
-          cat OFL.txt SDL3-3.2.20/LICENSE.txt > ThirdPartyNotices.txt
-          sed -n '/^This software is available under 2 licenses/,$p' stb_truetype.h >> ThirdPartyNotices.txt
+          cat assets/OFL.txt third_party/SDL3-3.2.20/LICENSE.txt > ThirdPartyNotices.txt
+          sed -n '/^This software is available under 2 licenses/,$p' third_party/stb_truetype.h >> ThirdPartyNotices.txt
 
       - name: Build Windows executable and installer
         if: runner.os == 'Windows'
@@ -52,9 +52,9 @@ jobs:
             ctest --test-dir build -C Release --output-on-failure
             Copy-Item ThirdPartyNotices.txt dist
           }
-          Copy-Item build/Release/leo.exe leo.exe
-          Copy-Item leo.exe "dist/leo-windows-$env:ARCH.exe"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DLeoVersion=$env:VERSION" "/DLeoArch=$env:ARCH" /Odist "/Fleo-windows-$env:ARCH-Setup" leo.iss
+          Copy-Item build/Release/leo.exe, ThirdPartyNotices.txt packaging/windows/
+          Copy-Item build/Release/leo.exe "dist/leo-windows-$env:ARCH.exe"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DLeoVersion=$env:VERSION" "/DLeoArch=$env:ARCH" "/O$PWD/dist" "/Fleo-windows-$env:ARCH-Setup" packaging/windows/leo.iss
 
       - name: Build universal macOS app and disk image
         if: runner.os == 'macOS'
@@ -76,11 +76,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           mkdir leo
-          cp install.sh seal.png leo.desktop ThirdPartyNotices.txt leo/
+          cp scripts/install.sh assets/seal.png packaging/linux/leo.desktop ThirdPartyNotices.txt leo/
           chmod +x leo/install.sh
-          sed -n '/<copyright>/,/<\/copyright>/p' layer.xml >> leo/ThirdPartyNotices.txt
+          sed -n '/<copyright>/,/<\/copyright>/p' src/platform/layer.xml >> leo/ThirdPartyNotices.txt
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/leo:/out" debian:12 \
-            sh -ec 'sh /src/linux-build.sh "-DLEO_VERSION=$1" && sh /src/install-test.sh' sh "$VERSION"
+            sh -ec 'sh /src/scripts/linux-build.sh "-DLEO_VERSION=$1" && sh /src/tests/install-test.sh' sh "$VERSION"
           tar -czf "dist/leo-linux-$ARCH.tar.gz" leo
 
       - uses: actions/upload-artifact@v7

@@ -27,9 +27,9 @@ On Wayland, the desktop portal manages shortcuts. If registration fails, bind `l
 
 ## Project resources
 
-- [Product specification](PRODUCT_SPEC.md)
-- [Verification results and limitations](VERIFICATION.md)
-- [Screenshots](screenshots/)
+- [Product specification](docs/PRODUCT_SPEC.md)
+- [Verification results and limitations](docs/VERIFICATION.md)
+- [Screenshots](docs/screenshots/)
 
 ## Commands
 
@@ -87,7 +87,7 @@ On NixOS, run `nix-build default.nix` from the source directory and launch `./re
 
 ## Building from source
 
-Use CMake 3.22+ and C++20. The source includes SDL 3.2.20, stb_truetype and the font and icon embedded in assets.h. Builds require no downloads. See linux-build.sh for Debian development packages. The script expects a disposable container with sources in /src and output in /out. GIO enables portal support. wayland-scanner and wayland-client enable the custom surface.
+Use CMake 3.22+ and C++20. The source includes SDL 3.2.20, stb_truetype and the font and icon embedded in src/assets.h. Builds require no downloads. See scripts/linux-build.sh for Debian development packages. The script expects a disposable container with sources in /src and output in /out. GIO enables portal support. wayland-scanner and wayland-client enable the custom surface.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -110,7 +110,7 @@ cmake --build "win-$arch" -j 4
 llvm-objdump -p "win-$arch/leo.exe"
 ```
 
-For a local Windows installer, place the built `leo.exe` beside `leo.iss` and run `ISCC.exe leo.iss` with Inno Setup 6.
+For a local Windows installer, place the built `leo.exe` in `packaging/windows/` and run `ISCC.exe packaging/windows/leo.iss` from the project root with Inno Setup 6.
 
 ## Publishing a release
 
@@ -125,9 +125,9 @@ The [release workflow](.github/workflows/release.yml) uses the tag for the app a
 
 ## Sources and licenses
 
-- SDL 3.2.20 from sdl.org uses the zlib license in SDL3-3.2.20/LICENSE.txt. Source tar.gz SHA-256 is 467600ae090dd28616fa37369faf4e3143198ff1da37729b552137e47f751a67.
+- SDL 3.2.20 from sdl.org uses the zlib license in third_party/SDL3-3.2.20/LICENSE.txt. Source tar.gz SHA-256 is 467600ae090dd28616fa37369faf4e3143198ff1da37729b552137e47f751a67.
 - stb_truetype from nothings/stb is available under MIT or in the public domain. See the end of the header.
-- Comfortaa from google/fonts, ofl/comfortaa. The static 700 weight generated with fontTools uses the internal name MinutkaRounded to respect the reserved font name. See OFL.txt for SIL OFL 1.1.
+- Comfortaa from google/fonts, ofl/comfortaa. The static 700 weight generated with fontTools uses the internal name MinutkaRounded to respect the reserved font name. See assets/OFL.txt for SIL OFL 1.1.
 - The seal icon comes from page one of the original Minutka.pdf, with transparent corners for system icons. Rights remain with the original owners.
-- layer.xml from swaywm/wlr-protocols includes its license. The namespace argument was renamed to app_namespace for C++ compatibility.
+- src/platform/layer.xml from swaywm/wlr-protocols includes its license. The namespace argument was renamed to app_namespace for C++ compatibility.
 - Packages include additional license texts. The author has not assigned a public license to leo's own source code.

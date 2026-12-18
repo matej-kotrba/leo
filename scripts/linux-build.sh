@@ -7,5 +7,5 @@ cmake --build /tmp/b -j 4 >/tmp/log || { tail -50 /tmp/log; exit 1; }
 ctest --test-dir /tmp/b
 cp /tmp/b/leo /out/
 ldd /out/leo | tee /out/ldd.txt
-xvfb-run -a sh -c 'openbox >/tmp/ob 2>&1 & sleep 1; sh /src/smoke.sh /out/leo' > /out/measure.txt
+xvfb-run -a sh -c 'openbox >/tmp/ob 2>&1 & sleep 1; sh /src/tests/smoke.sh /out/leo' > /out/measure.txt
 cat /out/measure.txt

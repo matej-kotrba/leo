@@ -15,8 +15,8 @@ stdenv.mkDerivation {
   doCheck = true;
   installPhase = ''
     install -Dm755 leo $out/bin/leo
-    install -Dm644 ../seal.png $out/share/icons/hicolor/1024x1024/apps/leo.png
-    install -Dm644 ../leo.desktop $out/share/applications/leo.desktop
+    install -Dm644 ../assets/seal.png $out/share/icons/hicolor/1024x1024/apps/leo.png
+    install -Dm644 ../packaging/linux/leo.desktop $out/share/applications/leo.desktop
     substituteInPlace $out/share/applications/leo.desktop --replace-fail Exec=leo Exec=$out/bin/leo
   '';
 }
