@@ -1,6 +1,20 @@
+# Local builds
 /build/
 /win/
 /win-arm/
+/win-x86_64/
+/win-aarch64/
 /universal/
+/.vs/
+/out/build/
+
+# Release staging and installer output
 /dist/
+/image/
+/leo/
+/ThirdPartyNotices.txt
+/packaging/windows/leo.exe
+/packaging/windows/ThirdPartyNotices.txt
+/packaging/windows/Output/
+
 .DS_Store
