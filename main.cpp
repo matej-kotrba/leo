@@ -1,6 +1,11 @@
 #include "platform.h"
 #include <SDL3/SDL_main.h>
 #include "preferences.h"
+#include "chime.h"
+#include "schedule.h"
+#include <functional>
+using namespace std;
+
 #include "draw.h"
 #include "layer.h"
 #include "portal.h"
@@ -9,7 +14,6 @@ Pref pref;
 Timer timerModel;
 SDL_Window *win;
 SDL_Renderer *renderer;
-SDL_AudioStream *stream;
 string config;
 bool wayland = false, running = true, expanded = false, settings = false, keyboard = false, recording = false,
      conflict = false;
@@ -17,29 +21,7 @@ int focusIndex = 2, hover = -1, preview = 1, W, H, baseW, baseH, screenCount = 1
 int screenX, screenY;
 bool moved = false;
 Native *native;
-void sound() {
-    if (pref.mute || !pref.volume)
-        return;
-    if (!stream) {
-        if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
-            return;
-        SDL_AudioSpec spec{SDL_AUDIO_F32, 1, 48000};
-        stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-        if (!stream)
-            return;
-        SDL_ResumeAudioStreamDevice(stream);
-    }
-    vector<float> samples(38400);
-    for (int i = 0; i < 38400; i++)
-        for (int k = 0; k < 2; k++) {
-            double t = i / 48000. - .15 * k;
-            if (t > 0)
-                samples[i] += pref.volume * .0038 * sin(6.2831853 * (k ? 659.255 : 523.251) * t) *
-                              (1 - exp(-65 * t)) * exp(-9 * t) * min(1., (38400 - i) / 1400.);
-        }
-    SDL_PutAudioStreamData(stream, samples.data(), samples.size() * sizeof(float));
-    SDL_FlushAudioStream(stream);
-}
+
 void layout() {
     auto state = timerModel.state;
     float z = pref.scale();
@@ -120,7 +102,9 @@ void place() {
 struct ControlCell {
     int x, y, w, h;
     function<void()> action;
-    bool contains(float a, float b) { return a >= x && a < x + w && b >= y && b < y + h; }
+    bool contains(float pointX, float pointY) const {
+        return pointX >= x && pointX < x + w && pointY >= y && pointY < y + h;
+    }
 };
 vector<ControlCell> buttons;
 void collapse() {
@@ -128,29 +112,29 @@ void collapse() {
     focusIndex = hover = -1;
 }
 Ms morph = 0;
-void start(int i) {
+void startPreset(int presetIndex) {
     if (win && timerModel.state == Timer::Pick && !reduceMotion())
         morph = systemMs();
-    timerModel.command(i, nowMs());
-    pref.choice = i;
+    timerModel.command(presetIndex, nowMs());
+    pref.choice = presetIndex;
     collapse();
 }
-void changeKey(int k, int mods) {
-    if (wayland && k) {
-        conflict = !portal.bind(k, mods);
+void bindShortcut(int key, int mods) {
+    if (wayland && key) {
+        conflict = !portal.bind(key, mods);
         recording = false;
         return;
     }
     if (wayland)
         portal.bind(0, 0);
-    conflict = !native->bindKey(k, mods);
+    conflict = !native->bindKey(key, mods);
     if (!conflict) {
-        pref.key = k;
+        pref.key = key;
         pref.mods = mods;
     }
     recording = false;
 }
-Canvas paint(Ms now, float scale) {
+Canvas paint(Ms now, float scale, Chime &chime) {
     auto t = palettes[pref.color];
     Canvas c(W, H, scale, t);
     buttons.clear();
@@ -175,7 +159,7 @@ Canvas paint(Ms now, float scale) {
         for (int i = 0; i < 6; i++)
             button(
                 16 + i % 3 * 105, 61 + i / 3 * 48, 98, 41, to_string(lengths[i]), i == pref.choice,
-                [i] { start(i); }, 17);
+                [i] { startPreset(i); }, 17);
         button(281, 17, 42, 30, "•••", false, [] {
             settings = true;
             focusIndex = 0;
@@ -185,7 +169,7 @@ Canvas paint(Ms now, float scale) {
     int x = anchorX(baseW), mid = x + baseW / 2;
     panel(x, 0, baseW, baseH, baseH / 2);
     if (state == Timer::Done && !settings) {
-        buttons.push_back({x, 0, baseW, baseH, [] { start(pref.choice); }});
+        buttons.push_back({x, 0, baseW, baseH, [] { startPreset(pref.choice); }});
         float r = baseH * .19f, y = baseH * .5f;
         if (keyboard && focusIndex == 0)
             c.arc(mid, y, baseH * .42, 2, 1, t.fill);
@@ -266,7 +250,8 @@ Canvas paint(Ms now, float scale) {
             t.ink);
     title(350, "Sound");
     button(144, y + 336, 123, 28, "Mute", pref.mute, [] { pref.mute = !pref.mute; });
-    button(276, y + 336, 129, 28, "Play sample", false, sound, 12);
+    button(276, y + 336, 129, 28, "Play sample", false,
+           [&chime] { chime.play(pref.mute ? 0 : pref.volume); }, 12);
     button(13, y + 371, 78, 27, "−", false, [] { pref.volume = max(0, pref.volume - 5); });
     c.box(102, y + 382, 155, 6, 3, t.empty);
     if (pref.volume)
@@ -279,8 +264,8 @@ Canvas paint(Ms now, float scale) {
                                : "Off";
     button(
         133, y + 407, 147, 29, recording ? "Press keys…" : shortcut, recording, [] { recording = true; }, 12);
-    button(285, y + 407, 120, 29, "Disable", false, [] { changeKey(0, 0); });
-    button(13, y + 445, 117, 30, "Default", false, [] { changeKey('M', 3); });
+    button(285, y + 407, 120, 29, "Disable", false, [] { bindShortcut(0, 0); });
+    button(13, y + 445, 117, 30, "Default", false, [] { bindShortcut('M', 3); });
     c.label(268, y + 460,
             wayland && !portal.request.empty() ? "Awaiting approval"
             : wayland && conflict              ? "Bind leo --toggle in system settings"
@@ -317,7 +302,7 @@ struct Transition {
             value = to;
     }
 } visibility, drawer;
-void draw(Ms now) {
+void draw(Ms now, Chime &chime) {
     int width, height;
     SDL_GetWindowSizeInPixels(win, &width, &height);
     if (width <= 0)
@@ -327,7 +312,7 @@ void draw(Ms now) {
         float a = clamp((systemMs() - morph) / 230.f, 0.f, 1.f);
         float u = a * a * (3 - 2 * a);
         timerModel.state = Timer::Pick;
-        c = paint(now, c.s);
+        c = paint(now, c.s, chime);
         timerModel.state = Timer::Run;
         buttons.clear();
         for (auto &pixel : c.pixels)
@@ -342,7 +327,7 @@ void draw(Ms now) {
             c.widget(x + w / 2, y + h / 2, pref.style, 1, lengths[i], pref.scale() * (.65f + .35f * u),
                      false);
     } else
-        c = paint(now, c.s);
+        c = paint(now, c.s, chime);
     auto s = surface(c);
     static int lastW = 0, lastH = 0, lastAnchor = -1;
     if (lastW != c.w || lastH != c.h || lastAnchor != pref.anchor) {
@@ -394,7 +379,8 @@ int main(int, char **) {
         expanded = name == "pauza";
         pref.style = name == "kapsle" ? 1 : name == "kostky" ? 2 : 0;
         layout();
-        auto c = paint(450000, 2);
+        Chime chime;
+        auto c = paint(450000, 2, chime);
         auto s = surface(c);
         SDL_SaveBMP(s, ("/tmp/" + name + ".bmp").c_str());
         SDL_DestroySurface(s);
@@ -402,9 +388,305 @@ int main(int, char **) {
     return 0;
 }
 #else
+struct EventLoop {
+    Chime chime;
+    bool dirty = true, visible = true, mouseDown = false, dragging = false, pointerInside = false;
+    Uint64 previousPress = 0;
+    float pressX = 0, pressY = 0;
+    int pressedButton = -1;
+    Ms hoverDeadline = 0, nextRedraw = 0, lastTick = nowMs();
+
+    int buttonAt(float x, float y) const {
+        for (int i = 0; i < int(buttons.size()); i++)
+            if (buttons[i].contains(x / coordinates, y / coordinates))
+                return i;
+        return -1;
+    }
+
+    void commitChanges() {
+        if (!expanded || settings)
+            drawer = Transition{};
+        if (timerModel.state == Timer::Pick && !settings)
+            focusIndex = pref.choice;
+        SDL_SetWindowTitle(win, timerModel.state == Timer::Done ? "Restart" : "leo");
+        pref.save(config);
+        if (!morph)
+            place();
+        dirty = true;
+        hoverDeadline = 0;
+    }
+
+    void activateButton(int id) {
+        if (id >= 0 && id < int(buttons.size())) {
+            auto action = buttons[id].action;
+            action();
+            commitChanges();
+        }
+    }
+
+    void updateTimer(Ms now) {
+        if (morph) {
+            dirty = true;
+            if (systemMs() - morph >= 230 || timerModel.hidden) {
+                morph = 0;
+                place();
+            }
+        }
+        auto before = timerModel.state;
+        if (timerModel.tick(now, now - lastTick > 1800))
+            chime.play(pref.mute ? 0 : pref.volume);
+        lastTick = now;
+        if (before != timerModel.state) {
+            SDL_SetWindowTitle(win, "Restart");
+            if (!settings)
+                collapse();
+            place();
+            dirty = true;
+        }
+    }
+
+    void updateWindow() {
+        if (bool(visibility.to) == timerModel.hidden) {
+            visibility.go(!timerModel.hidden);
+            dirty = true;
+            if (!timerModel.hidden && !visible) {
+                visible = true;
+                place();
+                showPassive();
+            }
+        }
+        if (visibility.active || drawer.active) {
+            visibility.update();
+            drawer.update();
+            dirty = true;
+        }
+        if (visible && timerModel.hidden && !visibility.active) {
+            mouseDown = dragging = false;
+            visible = false;
+            layer.hide();
+            SDL_HideWindow(win);
+            pointerInside = false;
+            hoverDeadline = 0;
+        }
+        if (!drawer.active && !drawer.to && expanded && !settings) {
+            expanded = false;
+            drawer.value = drawer.to = 1;
+            place();
+            dirty = true;
+        }
+        if (hoverDeadline && systemMs() >= hoverDeadline && !settings && !mouseDown && !timerModel.hidden) {
+            hoverDeadline = 0;
+            if (!morph && !keyboard && timerModel.state != Timer::Pick &&
+                (expanded != pointerInside || drawer.active)) {
+                if (pointerInside && !expanded) {
+                    expanded = true;
+                    drawer.value = 0;
+                    place();
+                }
+                drawer.go(pointerInside);
+                dirty = true;
+            }
+        }
+    }
+
+    int redrawAndGetTimeout(Ms now) {
+        bool live = visible && timerModel.state == Timer::Run;
+        if (visible && (dirty || (live && now >= nextRedraw))) {
+            draw(now, chime);
+            dirty = false;
+            nextRedraw = now + (live ? schedule::redrawDelay(timerModel.remaining(now)) : 500);
+        }
+        int timeout = schedule::timerWait(timerModel, visible, now, nextRedraw);
+        if (hoverDeadline && !mouseDown && !settings && !timerModel.hidden)
+            timeout = schedule::limitWait(timeout, max(1, int(hoverDeadline - systemMs())));
+#ifdef __linux__
+        if (displayX || wayland)
+            timeout = schedule::limitWait(timeout, 100);
+#endif
+        return visibility.active || drawer.active || morph ? 16 : timeout;
+    }
+
+    void handleKey(const SDL_KeyboardEvent &event) {
+        if (event.repeat)
+            return;
+        auto key = event.key;
+        if (recording) {
+            int modifiers = (event.mod & SDL_KMOD_CTRL ? 1 : 0) | (event.mod & SDL_KMOD_ALT ? 2 : 0) |
+                    (event.mod & SDL_KMOD_SHIFT ? 4 : 0);
+            if (key == SDLK_ESCAPE)
+                recording = false;
+            else if (key >= SDLK_A && key <= SDLK_Z && (modifiers & 3))
+                bindShortcut(key - SDLK_A + 'A', modifiers);
+            commitChanges();
+            return;
+        }
+        if (key == SDLK_ESCAPE) {
+            collapse();
+            commitChanges();
+            return;
+        }
+        keyboard = true;
+        dirty = true;
+        if (!expanded && !settings && timerModel.state != Timer::Pick) {
+            if (timerModel.state == Timer::Done && (key == SDLK_RETURN || key == SDLK_SPACE))
+                activateButton(0);
+            else {
+                expanded = true;
+                focusIndex = 0;
+                commitChanges();
+            }
+            return;
+        }
+        int buttonCount = buttons.size();
+        if (!buttonCount)
+            return;
+        if (focusIndex < 0)
+            focusIndex = 0;
+        if (key == SDLK_RETURN || key == SDLK_SPACE) {
+            activateButton(focusIndex);
+            return;
+        }
+        int step = key == SDLK_TAB     ? (event.mod & SDL_KMOD_SHIFT ? -1 : 1)
+                   : key == SDLK_LEFT  ? -1
+                   : key == SDLK_RIGHT ? 1
+                   : key == SDLK_UP    ? -3
+                   : key == SDLK_DOWN  ? 3
+                                     : 0;
+        if (!settings && timerModel.state == Timer::Pick && key != SDLK_TAB)
+            buttonCount = 6;
+        if (!settings && timerModel.state != Timer::Pick && abs(step) == 3)
+            step /= 3;
+
+        if (step)
+            focusIndex = (focusIndex + step + buttonCount) % buttonCount;
+    }
+
+    void handleEvent(const SDL_Event &e) {
+        if (morph && e.type >= SDL_EVENT_KEY_DOWN && e.type <= SDL_EVENT_MOUSE_WHEEL)
+            return;
+        if (timerModel.hidden && e.type >= SDL_EVENT_MOUSE_MOTION && e.type <= SDL_EVENT_MOUSE_WHEEL)
+            return;
+        switch (e.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            running = false;
+            break;
+        case SDL_EVENT_USER:
+            if (e.user.code >= 101) {
+                conflict = e.user.code == 102;
+                if (!conflict) {
+                    pref.key = portal.key;
+                    pref.mods = portal.mods;
+                    pref.save(config);
+                }
+                dirty = true;
+                break;
+            }
+            timerModel.command(e.user.code, nowMs());
+            pref.choice = timerModel.choice;
+            collapse();
+            commitChanges();
+            break;
+        case SDL_EVENT_DISPLAY_REMOVED:
+        case SDL_EVENT_DISPLAY_ADDED:
+        case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
+            moved = false;
+            place();
+            dirty = true;
+            break;
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        case SDL_EVENT_WINDOW_EXPOSED:
+            dirty = true;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            keyboard = false;
+            recording = false;
+            if (!pointerInside && expanded)
+                hoverDeadline = systemMs() + 300;
+            dirty = true;
+            break;
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            pointerInside = e.type == SDL_EVENT_WINDOW_MOUSE_ENTER;
+            if (!pointerInside) {
+                hover = -1;
+                dirty = true;
+            }
+            if (!settings && !morph)
+                hoverDeadline = systemMs() + (pointerInside ? 180 : 300);
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (e.button.button != SDL_BUTTON_LEFT)
+                break;
+            // XTest can deliver the same physical press through core and XI2 events.
+            if (previousPress && e.button.timestamp - previousPress < 40000000 && pressX == e.button.x &&
+                pressY == e.button.y)
+                break;
+            previousPress = e.button.timestamp;
+            keyboard = false;
+            mouseDown = true;
+            dragging = false;
+            pressX = e.button.x;
+            pressY = e.button.y;
+            pressedButton = buttonAt(pressX, pressY);
+            break;
+        case SDL_EVENT_MOUSE_MOTION: {
+            if (mouseDown && !wayland && (pressedButton < 0 || timerModel.state == Timer::Done) &&
+                pressY < baseH * coordinates) {
+                float dx = e.motion.x - pressX, dy = e.motion.y - pressY;
+                if (dragging || abs(dx) + abs(dy) > 4) {
+                    dragging = moved = true;
+                    screenX += round(dx);
+                    screenY += round(dy);
+                    SDL_SetWindowPosition(win, screenX, screenY);
+                }
+            }
+            int hoveredButton = buttonAt(e.motion.x, e.motion.y);
+            if (hover != hoveredButton) {
+                hover = hoveredButton;
+                dirty = true;
+            }
+            break;
+        }
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (!mouseDown || e.button.button != SDL_BUTTON_LEFT)
+                break;
+            mouseDown = false;
+            if (!dragging && pressedButton == buttonAt(e.button.x, e.button.y)) {
+                if (pressedButton >= 0)
+                    activateButton(pressedButton);
+                else if (timerModel.state != Timer::Pick && !settings) {
+                    expanded = true;
+                    focusIndex = 0;
+                    keyboard = bool(layer.surface);
+                    commitChanges();
+                }
+            }
+            break;
+        case SDL_EVENT_KEY_DOWN:
+            handleKey(e.key);
+            break;
+        }
+    }
+
+    void run(Native &platform) {
+        while (running) {
+            platform.poll();
+            portal.poll();
+            Ms now = nowMs();
+            updateTimer(now);
+            updateWindow();
+            int timeout = redrawAndGetTimeout(now);
+            SDL_Event event;
+            if (SDL_WaitEventTimeout(&event, timeout))
+                handleEvent(event);
+        }
+    }
+};
+
 int main(int argc, char **argv) {
-    int cmd = argc == 1 ? -1 : argc == 2 ? parse(argv[1]) : -3;
-    if (cmd == -3) {
+    int cmd = argc == 1 ? -1 : argc == 2 ? parseCommand(argv[1]) : InvalidCommand;
+    if (cmd == InvalidCommand) {
         const char *message = "Usage: leo [5 | 10 | 15 | 30 | 45 | 60 | --toggle]";
         cerr << message << endl;
 #ifdef _WIN32
@@ -412,7 +694,7 @@ int main(int argc, char **argv) {
 #endif
         return 2;
     }
-    if (!primary(cmd) || cmd == -2)
+    if (!primary(cmd) || cmd == ToggleVisibility)
         return 0;
     SDL_SetAppMetadata("leo", "0.1", "cz.mako.leo");
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
@@ -432,7 +714,7 @@ int main(int argc, char **argv) {
     timerModel.choice = pref.choice;
     focusIndex = pref.choice;
     if (cmd >= 0) {
-        start(cmd);
+        startPreset(cmd);
         pref.save(config);
     }
     if (wayland)
@@ -467,290 +749,15 @@ int main(int argc, char **argv) {
     {
         Native platform;
         native = &platform;
-        changeKey(pref.key, pref.mods);
+        bindShortcut(pref.key, pref.mods);
         place();
         if (cmd < 0) {
             SDL_ShowWindow(win);
             SDL_RaiseWindow(win);
         } else
             showPassive();
-        bool dirty = true, visible = true, down = false, drag = false, inside = false;
-        Uint64 previousPress = 0;
-        float px = 0, py = 0;
-        int pressed = -1;
-        Ms deadline = 0, next = 0, last = nowMs();
-        auto hit = [](float x, float y) {
-            for (int i = 0; i < int(buttons.size()); i++)
-                if (buttons[i].contains(x / coordinates, y / coordinates))
-                    return i;
-            return -1;
-        };
-        auto apply = [&] {
-            if (!expanded || settings)
-                drawer = Transition{};
-            if (timerModel.state == Timer::Pick && !settings)
-                focusIndex = pref.choice;
-            SDL_SetWindowTitle(win, timerModel.state == Timer::Done ? "Restart" : "leo");
-            pref.save(config);
-            if (!morph)
-                place();
-            dirty = true;
-            deadline = 0;
-        };
-        auto activate = [&](int id) {
-            if (id >= 0 && id < int(buttons.size())) {
-                auto action = buttons[id].action;
-                action();
-                apply();
-            }
-        };
-        while (running) {
-            platform.poll();
-            portal.poll();
-            Ms now = nowMs();
-            if (morph) {
-                dirty = true;
-                if (systemMs() - morph >= 230 || timerModel.hidden) {
-                    morph = 0;
-                    place();
-                }
-            }
-            auto before = timerModel.state;
-            if (timerModel.tick(now, now - last > 1800))
-                sound();
-            last = now;
-            if (before != timerModel.state) {
-                SDL_SetWindowTitle(win, "Restart");
-                if (!settings)
-                    collapse();
-                place();
-                dirty = true;
-            }
-            if (bool(visibility.to) == timerModel.hidden) {
-                visibility.go(!timerModel.hidden);
-                dirty = true;
-                if (!timerModel.hidden && !visible) {
-                    visible = true;
-                    place();
-                    showPassive();
-                }
-            }
-            if (visibility.active || drawer.active) {
-                visibility.update();
-                drawer.update();
-                dirty = true;
-            }
-            if (visible && timerModel.hidden && !visibility.active) {
-                down = drag = false;
-                visible = false;
-                layer.hide();
-                SDL_HideWindow(win);
-                inside = false;
-                deadline = 0;
-            }
-            if (!drawer.active && !drawer.to && expanded && !settings) {
-                expanded = false;
-                drawer.value = drawer.to = 1;
-                place();
-                dirty = true;
-            }
-            if (deadline && systemMs() >= deadline && !settings && !down && !timerModel.hidden) {
-                deadline = 0;
-                if (!morph && !keyboard && timerModel.state != Timer::Pick &&
-                    (expanded != inside || drawer.active)) {
-                    if (inside && !expanded) {
-                        expanded = true;
-                        drawer.value = 0;
-                        place();
-                    }
-                    drawer.go(inside);
-                    dirty = true;
-                }
-            }
-            bool live = visible && timerModel.state == Timer::Run;
-            if (visible && (dirty || (live && now >= next))) {
-                draw(now);
-                dirty = false;
-                next = now + 500;
-                if (live)
-                    next = min(next, now + (timerModel.remaining(now) - 1) % 60000 + 1);
-            }
-            int timeout = live                             ? max(1, int(next - now))
-                          : timerModel.state == Timer::Run ? min<Ms>(1000, timerModel.remaining(now))
-                                                           : -1;
-            if (deadline && !down && !settings && !timerModel.hidden)
-                timeout = timeout < 0 ? max(1, int(deadline - systemMs()))
-                                      : min(timeout, max(1, int(deadline - systemMs())));
-#ifdef __linux__
-            if (displayX || wayland)
-                timeout = timeout < 0 ? 100 : min(100, timeout);
-#endif
-            SDL_Event e;
-            if (visibility.active || drawer.active || morph)
-                timeout = 16;
-            if (!SDL_WaitEventTimeout(&e, timeout))
-                continue;
-            if (morph && e.type >= SDL_EVENT_KEY_DOWN && e.type <= SDL_EVENT_MOUSE_WHEEL)
-                continue;
-            if (timerModel.hidden && e.type >= SDL_EVENT_MOUSE_MOTION && e.type <= SDL_EVENT_MOUSE_WHEEL)
-                continue;
-            switch (e.type) {
-            case SDL_EVENT_QUIT:
-            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-                running = false;
-                break;
-            case SDL_EVENT_USER:
-                if (e.user.code >= 101) {
-                    conflict = e.user.code == 102;
-                    if (!conflict) {
-                        pref.key = portal.key;
-                        pref.mods = portal.mods;
-                        pref.save(config);
-                    }
-                    dirty = true;
-                    break;
-                }
-                timerModel.command(e.user.code, nowMs());
-                pref.choice = timerModel.choice;
-                collapse();
-                apply();
-                break;
-            case SDL_EVENT_DISPLAY_REMOVED:
-            case SDL_EVENT_DISPLAY_ADDED:
-            case SDL_EVENT_DISPLAY_CONTENT_SCALE_CHANGED:
-                moved = false;
-                place();
-                dirty = true;
-                break;
-            case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-            case SDL_EVENT_WINDOW_EXPOSED:
-                dirty = true;
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_LOST:
-                keyboard = false;
-                recording = false;
-                if (!inside && expanded)
-                    deadline = systemMs() + 300;
-                dirty = true;
-                break;
-            case SDL_EVENT_WINDOW_MOUSE_ENTER:
-            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-                inside = e.type == SDL_EVENT_WINDOW_MOUSE_ENTER;
-                if (!inside) {
-                    hover = -1;
-                    dirty = true;
-                }
-                if (!settings && !morph)
-                    deadline = systemMs() + (inside ? 180 : 300);
-                break;
-            case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                if (e.button.button != SDL_BUTTON_LEFT)
-                    break;
-                // XTest can deliver the same physical press through core and XI2 events.
-                if (previousPress && e.button.timestamp - previousPress < 40000000 && px == e.button.x &&
-                    py == e.button.y)
-                    break;
-                previousPress = e.button.timestamp;
-                keyboard = false;
-                down = true;
-                drag = false;
-                px = e.button.x;
-                py = e.button.y;
-                pressed = hit(px, py);
-                break;
-            case SDL_EVENT_MOUSE_MOTION: {
-                if (down && !wayland && (pressed < 0 || timerModel.state == Timer::Done) &&
-                    py < baseH * coordinates) {
-                    float dx = e.motion.x - px, dy = e.motion.y - py;
-                    if (drag || abs(dx) + abs(dy) > 4) {
-                        drag = moved = true;
-                        screenX += round(dx);
-                        screenY += round(dy);
-                        SDL_SetWindowPosition(win, screenX, screenY);
-                    }
-                }
-                int h = hit(e.motion.x, e.motion.y);
-                if (hover != h) {
-                    hover = h;
-                    dirty = true;
-                }
-                break;
-            }
-            case SDL_EVENT_MOUSE_BUTTON_UP:
-                if (!down || e.button.button != SDL_BUTTON_LEFT)
-                    break;
-                down = false;
-                if (!drag && pressed == hit(e.button.x, e.button.y)) {
-                    if (pressed >= 0)
-                        activate(pressed);
-                    else if (timerModel.state != Timer::Pick && !settings) {
-                        expanded = true;
-                        focusIndex = 0;
-                        keyboard = bool(layer.surface);
-                        apply();
-                    }
-                }
-                break;
-            case SDL_EVENT_KEY_DOWN: {
-                if (e.key.repeat)
-                    break;
-                auto k = e.key.key;
-                if (recording) {
-                    int m = (e.key.mod & SDL_KMOD_CTRL ? 1 : 0) | (e.key.mod & SDL_KMOD_ALT ? 2 : 0) |
-                            (e.key.mod & SDL_KMOD_SHIFT ? 4 : 0);
-                    if (k == SDLK_ESCAPE)
-                        recording = false;
-                    else if (k >= SDLK_A && k <= SDLK_Z && (m & 3))
-                        changeKey(k - SDLK_A + 'A', m);
-                    apply();
-                    break;
-                }
-                if (k == SDLK_ESCAPE) {
-                    collapse();
-                    apply();
-                    break;
-                }
-                keyboard = true;
-                dirty = true;
-                if (!expanded && !settings && timerModel.state != Timer::Pick) {
-                    if (timerModel.state == Timer::Done && (k == SDLK_RETURN || k == SDLK_SPACE))
-                        activate(0);
-                    else {
-                        expanded = true;
-                        focusIndex = 0;
-                        apply();
-                    }
-                    break;
-                }
-                int n = buttons.size();
-                if (!n)
-                    break;
-                if (focusIndex < 0)
-                    focusIndex = 0;
-                if (k == SDLK_RETURN || k == SDLK_SPACE) {
-                    activate(focusIndex);
-                    break;
-                }
-                int step = k == SDLK_TAB     ? (e.key.mod & SDL_KMOD_SHIFT ? -1 : 1)
-                           : k == SDLK_LEFT  ? -1
-                           : k == SDLK_RIGHT ? 1
-                           : k == SDLK_UP    ? -3
-                           : k == SDLK_DOWN  ? 3
-                                             : 0;
-                if (!settings && timerModel.state == Timer::Pick && k != SDLK_TAB)
-                    n = 6;
-                if (!settings && timerModel.state != Timer::Pick && abs(step) == 3)
-                    step /= 3;
-
-                if (step)
-                    focusIndex = (focusIndex + step + n) % n;
-                break;
-            }
-            }
-        }
+        EventLoop{}.run(platform);
     }
-    if (stream)
-        SDL_DestroyAudioStream(stream);
     layer.hide();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(win);

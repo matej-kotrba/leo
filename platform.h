@@ -82,7 +82,7 @@ bool WinHook(void *, MSG *msg) {
     if (msg->message == WM_APP + 112 && msg->wParam <= 7)
         post(int(msg->wParam) - 2);
     if (msg->message == WM_HOTKEY && msg->wParam == 811)
-        post(-2);
+        post(ToggleVisibility);
     return true;
 }
 #else
@@ -133,7 +133,7 @@ OSStatus keyCallback(EventHandlerCallRef, EventRef e, void *) {
     static bool down = false;
     bool press = GetEventKind(e) == kEventHotKeyPressed;
     if (press && !down)
-        post(-2);
+        post(ToggleVisibility);
     down = press;
     return noErr;
 }
@@ -162,7 +162,7 @@ struct Native {
                 pollfd fds[] = {{sockfd, POLLIN, 0}, {wake[0], POLLIN, 0}};
                 if (::poll(fds, 2, -1) <= 0 || stop.stop_requested())
                     continue;
-                if (recv(sockfd, &c, sizeof c, 0) == sizeof c && c >= -2 && c < 6 && !stop.stop_requested())
+                if (recv(sockfd, &c, sizeof c, 0) == sizeof c && c >= ToggleVisibility && c < 6 && !stop.stop_requested())
                     post(c);
             }
         });
@@ -266,7 +266,7 @@ struct Native {
             XEvent e;
             XNextEvent(displayX, &e);
             if (e.type == KeyPress && !down) {
-                post(-2);
+                post(ToggleVisibility);
                 down = true;
             }
             if (e.type == KeyRelease) {

@@ -91,7 +91,7 @@ struct Portal {
                 return;
             bool press = !strcmp(name, "Activated");
             if (press && !p.down)
-                post(-2);
+                post(ToggleVisibility);
             p.down = press;
         }
     }
