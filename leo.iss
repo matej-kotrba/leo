@@ -10,13 +10,16 @@ ArchitecturesAllowed={#LeoArch}
 #endif
 DefaultDirName={localappdata}\Programs\leo
 PrivilegesRequired=lowest
+WizardStyle=modern
+SetupIconFile=seal.ico
+DisableDirPage=no
 ChangesEnvironment=yes
 OutputBaseFilename=leo-Setup
 UninstallDisplayIcon={app}\leo.exe
 [Tasks]
-Name: "desktop"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "path"; Description: "Add to the user's PATH"; Flags: unchecked
-Name: "login"; Description: "Start at login"; Flags: unchecked
+Name: "desktop"; Description: "Create a desktop shortcut"; GroupDescription: "A Start menu shortcut is included. Optional shortcuts:"; Flags: unchecked
+Name: "login"; Description: "Start leo when I sign in to Windows"; Flags: unchecked
+Name: "path"; Description: "Add leo to my PATH for command-line use"; GroupDescription: "Advanced:"; Flags: unchecked
 [Files]
 Source: "leo.exe"; DestDir: "{app}"
 Source: "ThirdPartyNotices.txt"; DestDir: "{app}"; Flags: skipifsourcedoesntexist
@@ -24,6 +27,8 @@ Source: "ThirdPartyNotices.txt"; DestDir: "{app}"; Flags: skipifsourcedoesntexis
 Name: "{userprograms}\leo"; Filename: "{app}\leo.exe"
 Name: "{userdesktop}\leo"; Filename: "{app}\leo.exe"; Tasks: desktop
 Name: "{userstartup}\leo"; Filename: "{app}\leo.exe"; Tasks: login
+[Run]
+Filename: "{app}\leo.exe"; Description: "Launch leo"; Flags: nowait postinstall skipifsilent
 [Code]
 procedure CurStepChanged(Step: TSetupStep);
 var P,D: String;

@@ -58,7 +58,13 @@ To start at login, add leo to Login Items in System Settings. To uninstall, quit
 
 ### Windows
 
-On 64-bit Windows 10 or 11, double-click the **Setup** file to install for your account. Launch leo from the Start menu. Desktop shortcut, user PATH entry and startup at login are optional. Uninstall through Installed Apps.
+On 64-bit Windows 10 or 11, download the **Setup** file for your processor and double-click it. The wizard installs leo for your account without administrator privileges.
+
+1. Keep the suggested folder or choose another location.
+2. Choose whether to create a desktop shortcut, start leo when you sign in, or add it to your PATH. All three are off by default.
+3. Click **Install**, then **Finish**. Leave **Launch leo** checked to open the timer immediately.
+
+Setup always adds leo to the Start menu. To open it later, press the Windows key, type `leo` and press Enter. To uninstall, use **Settings → Apps → Installed apps**.
 
 For portable use, double-click the executable without `-Setup`. You can rename it to `leo.exe` for the command examples above. Delete it to remove it. Windows builds are unsigned. The installer and ARM64 runtime have not been verified locally.
 
