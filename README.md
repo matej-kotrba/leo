@@ -12,6 +12,12 @@ Changing styles preserves the remaining time. The percentages below the gallery 
 
 On Wayland, the desktop portal manages shortcuts. If registration fails, bind `leo --toggle` or its absolute path in your system settings. For Hyprland, use `bind = CTRL ALT, M, exec, leo --toggle`. The app leaves your configuration untouched.
 
+## Project resources
+
+- [Product specification](PRODUCT_SPEC.md)
+- [Verification results and limitations](VERIFICATION.md)
+- [Screenshots](screenshots/)
+
 ## Commands
 
 ```sh

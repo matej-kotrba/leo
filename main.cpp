@@ -367,17 +367,17 @@ void draw(Ms now, Chime &chime) {
 }
 #ifdef LEO_CAPTURE
 int main(int, char **) {
-    for (string name : {"vyber", "beh", "pauza", "konec", "nastaveni", "kapsle", "kostky"}) {
+    for (string name : {"picker", "running", "paused", "finished", "settings", "capsule", "blocks"}) {
         timerModel = Timer{};
-        if (name != "vyber")
+        if (name != "picker")
             timerModel.command(2, 0);
-        if (name == "pauza")
+        if (name == "paused")
             timerModel.pause(450000);
-        if (name == "konec")
+        if (name == "finished")
             timerModel.tick(900000);
-        settings = name == "nastaveni";
-        expanded = name == "pauza";
-        pref.style = name == "kapsle" ? 1 : name == "kostky" ? 2 : 0;
+        settings = name == "settings";
+        expanded = name == "paused";
+        pref.style = name == "capsule" ? 1 : name == "blocks" ? 2 : 0;
         layout();
         Chime chime;
         auto c = paint(450000, 2, chime);
