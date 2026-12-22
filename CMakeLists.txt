@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-set(LEO_VERSION "0.1.0" CACHE STRING "Release version") # x-release-please-version
+set(LEO_VERSION "0.1.1" CACHE STRING "Release version") # x-release-please-version
 project(leo VERSION ${LEO_VERSION} LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
