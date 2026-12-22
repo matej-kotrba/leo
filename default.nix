@@ -2,7 +2,7 @@
 with pkgs;
 stdenv.mkDerivation {
   pname = "leo";
-  version = "0.1.0";
+  version = "0.1.0"; # x-release-please-version
   src = lib.cleanSourceWith {
     src = ./.;
     filter = path: type: !(builtins.elem (baseNameOf path) [ "dist" "win" "build" ]);

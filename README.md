@@ -114,14 +114,9 @@ For a local Windows installer, place the built `leo.exe` in `packaging/windows/`
 
 ## Publishing a release
 
-From the commit you want to release, push a new tag matching `vMAJOR.MINOR.PATCH`. For example, to publish version 0.1.0, run
+[release-please](https://github.com/googleapis/release-please) manages versions from [Conventional Commits](https://www.conventionalcommits.org). Pushing `feat:` or `fix:` commits to `main` opens or updates a release pull request with the next version and changelog. Merging it tags the version, creates the GitHub Release and builds the packages. The repository setting **Actions > General > Allow GitHub Actions to create and approve pull requests** must be enabled.
 
-```sh
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-The [release workflow](.github/workflows/release.yml) uses the tag for the app and installer version. It runs CTest on Windows x64, macOS and both Linux architectures. Windows ARM64 is cross-compiled. Linux also runs the X11 smoke test and checks installation and removal. Only after every build succeeds does the workflow create a GitHub Release with generated notes and the files listed above. Check [Actions](https://github.com/matej-kotrba/leo/actions/workflows/release.yml) for build logs.
+The [release workflow](.github/workflows/release.yml) uses the tag for the app and installer version. It runs CTest on Windows x64, macOS and both Linux architectures. Windows ARM64 is cross-compiled. Linux also runs the X11 smoke test and checks installation and removal. Packages are attached to the release only after every build succeeds. If a build fails, rerun the failed jobs. Running the workflow manually builds the packages without publishing them. Check [Actions](https://github.com/matej-kotrba/leo/actions) for build logs.
 
 ## Sources and licenses
 

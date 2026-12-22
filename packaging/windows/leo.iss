@@ -1,5 +1,7 @@
 #ifndef LeoVersion
+; x-release-please-start-version
 #define LeoVersion "0.1.0"
+; x-release-please-end
 #endif
 [Setup]
 AppId=cz.mako.leo

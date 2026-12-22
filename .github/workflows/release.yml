@@ -3,6 +3,13 @@ name: Release
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  # A manual run builds every package without publishing.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,14 +33,17 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       ARCH: ${{ matrix.arch }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: ${{ inputs.tag || github.ref }}
       - name: Prepare release
         shell: bash
         run: |
-          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then version=${TAG#v}; else version=0.0.0; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
           mkdir dist
           cat assets/OFL.txt third_party/SDL3-3.2.20/LICENSE.txt > ThirdPartyNotices.txt
           sed -n '/^This software is available under 2 licenses/,$p' third_party/stb_truetype.h >> ThirdPartyNotices.txt
@@ -91,6 +101,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -103,6 +114,12 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes --title "leo $GITHUB_REF_NAME" dist/*
+          # release-please creates the release first; a hand-pushed tag has none yet.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --generate-notes --title "leo $TAG" dist/*
+          fi
