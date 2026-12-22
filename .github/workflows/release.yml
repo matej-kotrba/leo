@@ -55,7 +55,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $platform = if ($env:ARCH -eq 'arm64') { 'ARM64' } else { 'x64' }
-          cmake -S . -B build -G "Visual Studio 17 2022" -A $platform "-DLEO_VERSION=$env:VERSION"
+          # No -G: use whichever Visual Studio the runner image ships.
+          cmake -S . -B build -A $platform "-DLEO_VERSION=$env:VERSION"
           cmake --build build --config Release --parallel 4
           # The hosted x64 runner cross-compiles ARM64 and cannot run its tests.
           if ($platform -eq 'x64') {

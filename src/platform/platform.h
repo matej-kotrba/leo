@@ -5,6 +5,7 @@
 #ifdef LEO_PORTAL
 #include <gio/gio.h>
 #endif
+#include <atomic>
 #include <thread>
 #include <fstream>
 #ifdef _WIN32
@@ -146,7 +147,9 @@ int xerror(Display *, XErrorEvent *) {
 }
 #endif
 struct Native {
-    std::jthread listener;
+    // Not std::jthread: the Apple libc++ on the release runner lacks it.
+    std::thread listener;
+    std::atomic<bool> stopping{false};
 #ifndef _WIN32
     int wake[2]{};
 #endif
@@ -156,13 +159,13 @@ struct Native {
 #else
         if (pipe(wake))
             return;
-        listener = std::jthread([this](std::stop_token stop) {
-            while (!stop.stop_requested()) {
+        listener = std::thread([this] {
+            while (!stopping) {
                 int c;
                 pollfd fds[] = {{sockfd, POLLIN, 0}, {wake[0], POLLIN, 0}};
-                if (::poll(fds, 2, -1) <= 0 || stop.stop_requested())
+                if (::poll(fds, 2, -1) <= 0 || stopping)
                     continue;
-                if (recv(sockfd, &c, sizeof c, 0) == sizeof c && c >= ToggleVisibility && c < 6 && !stop.stop_requested())
+                if (recv(sockfd, &c, sizeof c, 0) == sizeof c && c >= ToggleVisibility && c < 6 && !stopping)
                     post(c);
             }
         });
@@ -181,7 +184,7 @@ struct Native {
         bindKey(0, 0);
 #ifndef _WIN32
         if (listener.joinable()) {
-            listener.request_stop();
+            stopping = true;
             write(wake[1], "q", 1);
             listener.join();
             close(wake[0]);
