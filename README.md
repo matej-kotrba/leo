@@ -15,9 +15,9 @@ Open [GitHub Releases](https://github.com/matej-kotrba/leo/releases) and choose 
 
 ## Using leo
 
-Choose 5, 10, 15, 30, 45 or 60 minutes. Use the arrow keys to select a duration and Enter or Space to start. Tab and Shift+Tab move between controls. Open the three-dot menu for settings or to quit.
+Choose 5, 10, 15, 30, 45 or 60 minutes. Use the arrow keys to select a duration and Enter or Space to start. Tab and Shift+Tab move between controls. In Settings, the arrow keys move to the nearest control in that direction. Open the three-dot menu for settings or to quit.
 
-Hover over the timer for about 180 ms, click it or press Tab while the window has focus to show the controls. Press Esc to close them. Pause freezes the countdown. Stop returns to the duration picker. You can drag the widget in regular window mode. When time runs out, click the arrow to restart or hover to change the duration.
+Hover over the timer for about 180 ms, click it or press Tab while the window has focus to show the controls. Press Esc to close them. Pause freezes the countdown. Stop returns to the duration picker. You can drag the widget in regular window mode, also to another monitor. It stays there after a restart until you pick a monitor, side or margin in Settings. When time runs out, click the arrow to restart or hover to change the duration.
 
 Changing styles preserves the remaining time. The percentages below the gallery preview progress. Those below the colors adjust the widget size. Click the monitor and margin buttons to cycle through their values.
 
