@@ -62,7 +62,7 @@ Window sizes in points at 100 %:
 | Ring / Capsule / Blocks | 76x76 / 176x52 / 132x42 |
 | Controls open (running or paused) | 332 x (timer height + 58) |
 | Finished / with Change time | 52x52 / 180x110 |
-| Settings | 418 x (timer height + 510) |
+| Settings | 418x605 |
 | Hidden | `hidden` |
 
 ## Look pass

@@ -6,7 +6,7 @@ Appearance, position, sound and shortcut. Changes apply at once and persist.
 
 - `set-look` style, theme, size, progress preview.
 - `set-pos` monitor, always on top, anchor, margin.
-- `set-sound` mute, volume, sample.
+- `set-sound` mute, volume (buttons and draggable bar), sample (audible even when muted).
 - `set-key` record, disable, default.
 - `set-persist` survives relaunch; a corrupt file falls back to defaults.
 
@@ -16,7 +16,7 @@ Appearance, position, sound and shortcut. Changes apply at once and persist.
 
 ## Driving it with verify.sh
 
-Preconditions: `$V launch`, `$V key Return`, `sleep 1`, `$V key Tab`, `$V key Right 3`, `$V key Return`, `$V shot settings 418x586`.
+Preconditions: `$V launch`, `$V key Return`, `sleep 1`, `$V key Tab`, `$V key Right 3`, `$V key Return`, `$V shot settings 418x605`.
 
 Focus starts on Done (position 0). Move with `$V key Tab n`, activate with `$V key Return`, check `$V state`.
 
@@ -31,7 +31,7 @@ Focus starts on Done (position 0). Move with `$V key Tab n`, activate with `$V k
 
 - **Persist.** `$V stop`, `$V launch "2 2 2 0 0 1 1 20 1 0 3 16"`: Lilac picker, centred.
 - **Corrupt.** `$V launch garbage`, `$V shot defaults 340x170`: Mint, 15.
-- **Quit.** Position 1 then Return; `$V doctor` must fail.
+- **Quit.** Position 1 then Return: "End timer?" while a countdown runs. Return again; `$V doctor` must fail.
 
 ## Gotchas
 

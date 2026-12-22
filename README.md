@@ -19,7 +19,7 @@ Choose 5, 10, 15, 30, 45 or 60 minutes. Use the arrow keys to select a duration 
 
 Hover over the timer for about 180 ms, click it or press Tab while the window has focus to show the controls. Press Esc to close them. Pause freezes the countdown. Stop returns to the duration picker. You can drag the widget in regular window mode, also to another monitor. It stays there after a restart until you pick a monitor, side or margin in Settings. When time runs out, click the arrow to restart or hover to change the duration.
 
-Changing styles preserves the remaining time. The percentages below the gallery preview progress. Those below the colors adjust the widget size. Click the monitor and margin buttons to cycle through their values.
+Changing styles preserves the remaining time. The buttons below the gallery preview progress. Those below the colors adjust the widget size. Click the monitor and margin buttons to cycle through their values. Drag the volume bar or use its buttons. Play sample is audible even when muted. Quit asks once more during a countdown.
 
 **Ctrl + Alt + M** toggles visibility (Control + Option + M on macOS). To change it, click the shortcut in Settings and press Ctrl or Alt with a letter A–Z, optionally adding Shift. Choose Disable or Default to turn it off or reset it.
 

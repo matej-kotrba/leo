@@ -57,7 +57,8 @@ struct Canvas {
             }
     }
 
-    void label(float x, float y, const std::string &text, float size, int color) {
+    void label(float x, float y, const std::string &text, float size, int color,
+               bool leftAligned = false) {
         static stbtt_fontinfo font{};
         static int init = stbtt_InitFont(&font, fontData, 0);
         (void)init;
@@ -72,7 +73,7 @@ struct Canvas {
             stbtt_GetCodepointHMetrics(&font, codepoint, &advance, nullptr);
             width += advance * scale;
         }
-        float penX = x * s - width / 2;
+        float penX = x * s - (leftAligned ? 0 : width / 2);
         for (int codepoint : codepoints) {
             int widthPx, heightPx, offsetX, offsetY, advance;
             auto bitmap = stbtt_GetCodepointBitmap(&font, scale, scale, codepoint, &widthPx, &heightPx,

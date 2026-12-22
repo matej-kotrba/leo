@@ -21,10 +21,18 @@ bool wayland = false, running = true, expanded = false, settings = false, keyboa
 int focusIndex = 2, hover = -1, preview = 1, W, H, baseW, baseH, screenCount = 1;
 // The window's position, and the widget's offset within it, in screen units.
 int screenX, screenY, widgetX, widgetY;
+// The display in use. The preferred one may be unplugged for a while.
+int shownScreen = 0;
+// Height the controls take, and how much of it is above the widget because there is no room below.
+constexpr int controlsHeight = 58;
+int controlsAbove = 0;
 float coordinates = 1;
 Native *native;
 
 int pixels(float length) { return round(length * coordinates); }
+// Room for the largest widget, so changing the style or size never moves the settings under the pointer.
+constexpr int settingsTop = 95;
+bool countingDown() { return timerModel.state == Timer::Run || timerModel.state == Timer::Pause; }
 bool pickerOpen() { return timerModel.state == Timer::Pick && !settings; }
 void layout() {
     auto state = timerModel.state;
@@ -39,14 +47,14 @@ void layout() {
         H = 170;
     } else if (expanded) {
         W = state == Timer::Done ? 180 : 332;
-        H += 58;
+        H += controlsHeight;
     }
     if (settings) {
         W = 418;
-        H = baseH + 510;
+        H = settingsTop + 510;
     }
     widgetX = pixels((W - baseW) * pref.anchor / 2);
-    widgetY = 0;
+    widgetY = controlsAbove = 0;
 }
 int widgetLeft() { return round(widgetX / coordinates); }
 void showPassive() {
@@ -74,23 +82,20 @@ void place() {
         return;
     }
     screenCount = count;
-    if (pref.screen >= count) {
-        pref.screen = 0;
-        pref.moved = false;
-    }
+    shownScreen = pref.screen < count ? pref.screen : 0;
     SDL_Rect screen{}, d{};
-    SDL_GetDisplayBounds(displays[pref.screen], &screen);
-    if (!SDL_GetDisplayUsableBounds(displays[pref.screen], &d))
+    SDL_GetDisplayBounds(displays[shownScreen], &screen);
+    if (!SDL_GetDisplayUsableBounds(displays[shownScreen], &d))
         d = screen;
 #ifndef __APPLE__
     if (!wayland)
-        coordinates = max(1.f, SDL_GetDisplayContentScale(displays[pref.screen]));
+        coordinates = max(1.f, SDL_GetDisplayContentScale(displays[shownScreen]));
 #endif
     SDL_free(displays);
     layout();
     int width = pixels(W), height = pixels(H), margin = pixels(pref.margin);
     // Every size is placed from the same point, so clamping a panel never moves the widget itself.
-    bool moved = pref.moved && !wayland;
+    bool moved = pref.moved && !wayland && shownScreen == pref.screen;
     int homeX = moved ? screen.x + pref.x : d.x + margin + (d.w - 2 * margin) * pref.anchor / 2;
     int homeY = moved ? screen.y + pref.y : d.y + margin;
     auto left = [&](int w) { return clamp(homeX - w * pref.anchor / 2, d.x, max(d.x, d.x + d.w - w)); };
@@ -99,7 +104,12 @@ void place() {
     screenY = top(height);
     if (!wayland) {
         widgetX = left(pixels(baseW)) - screenX;
-        widgetY = top(pixels(baseH)) - screenY;
+        int widgetTop = top(pixels(baseH));
+        if (expanded && !settings && widgetTop + height > d.y + d.h) {
+            controlsAbove = controlsHeight;
+            screenY = max(d.y, widgetTop - pixels(controlsAbove));
+        }
+        widgetY = widgetTop - screenY;
     }
     SDL_SetWindowSize(win, width, height);
     if (layer.surface && !timerModel.hidden)
@@ -112,7 +122,7 @@ void place() {
 // Makes the place the window was dragged to the widget's home, on whichever display that is.
 void adoptPosition() {
     bool picker = pickerOpen();
-    SDL_Rect widget{screenX + (picker ? 0 : widgetX), screenY, pixels(picker ? W : baseW),
+    SDL_Rect widget{screenX + (picker ? 0 : widgetX), screenY + pixels(controlsAbove), pixels(picker ? W : baseW),
                     pixels(picker ? H : baseH)};
     auto display = SDL_GetDisplayForRect(&widget);
     SDL_Rect screen;
@@ -136,8 +146,11 @@ struct ControlCell {
     }
 };
 vector<ControlCell> buttons;
+SDL_Rect volumeBar;
+// Quit asks once more while a countdown would be lost.
+bool quitArmed = false;
 void collapse() {
-    expanded = settings = keyboard = recording = false;
+    expanded = settings = keyboard = recording = quitArmed = false;
     focusIndex = hover = -1;
 }
 Ms morph = 0;
@@ -195,11 +208,11 @@ Canvas paint(Ms now, float scale, Chime &chime) {
         });
         return c;
     }
-    int x = widgetLeft(), mid = x + baseW / 2;
-    panel(x, 0, baseW, baseH, baseH / 2);
+    int x = widgetLeft(), mid = x + baseW / 2, widgetTop = controlsAbove;
+    panel(x, widgetTop, baseW, baseH, baseH / 2);
     if (state == Timer::Done && !settings) {
-        buttons.push_back({x, 0, baseW, baseH, [] { startPreset(pref.choice); }});
-        float r = baseH * .19f, y = baseH * .5f;
+        buttons.push_back({x, widgetTop, baseW, baseH, [] { startPreset(pref.choice); }});
+        float r = baseH * .19f, y = widgetTop + baseH * .5f;
         if (keyboard && focusIndex == 0)
             c.arc(mid, y, baseH * .42, 2, 1, t.fill);
         c.arc(mid, y, r, baseH * .055f, .87, t.ink);
@@ -207,13 +220,13 @@ Canvas paint(Ms now, float scale, Chime &chime) {
             for (int sign : {1, -1})
                 c.box(mid - 1 - i, y - r - 1 + sign * i, 3, 3, 1.5, t.ink);
     } else
-        c.widget(mid, baseH * .5, pref.style, state == Timer::Pick ? 1 : timerModel.fraction(now),
+        c.widget(mid, widgetTop + baseH * .5, pref.style, state == Timer::Pick ? 1 : timerModel.fraction(now),
                  state == Timer::Pick ? lengths[pref.choice] : timerModel.minutes(now), pref.scale(),
                  state == Timer::Pause);
     if (!expanded && !settings)
         return c;
-    int y = baseH + 6;
-    panel(0, y, W, H - y, 19);
+    int y = controlsAbove ? 0 : (settings ? settingsTop : baseH) + 6;
+    panel(0, y, W, settings ? H - y : controlsHeight - 6, 19);
     if (!settings) {
         if (state == Timer::Done)
             button(10, y + 9, 160, 34, "Change time", false, [] {
@@ -237,10 +250,16 @@ Canvas paint(Ms now, float scale, Chime &chime) {
         }
         return c;
     }
-    auto title = [&](int offset, string text) { c.label(76, y + offset, text, 15, t.ink); };
+    auto title = [&](int offset, string text) { c.label(18, y + offset, text, 15, t.ink, true); };
     title(23, "Appearance");
     button(188, y + 9, 105, 29, "Done", true, [] { collapse(); });
-    button(301, y + 9, 104, 29, "Quit", false, [] { running = false; });
+    button(301, y + 9, 104, 29, quitArmed && countingDown() ? "End timer?" : "Quit",
+           quitArmed && countingDown(), [] {
+               if (countingDown() && !quitArmed)
+                   quitArmed = true;
+               else
+                   running = false;
+           });
     for (int i = 0; i < 3; i++) {
         int l = 13 + i * 133;
         button(l, y + 48, 126, 82, "", false, [i] { pref.style = i; });
@@ -252,17 +271,17 @@ Canvas paint(Ms now, float scale, Chime &chime) {
         double frac = preview == 0 ? 1 : preview == 1 ? .5 : .05;
         c.widget(l + 63, y + 78, i, frac, ceil(frac * lengths[pref.choice]), .66, false);
         c.label(l + 63, y + 111, vector<string>{"Ring", "Capsule", "Blocks"}[i], 13, t.ink);
-        button(l, y + 138, 126, 27, vector<string>{"100 %", "50 %", "5 %"}[i], preview == i,
+        button(l, y + 138, 126, 27, vector<string>{"100 % left", "50 % left", "5 % left"}[i], preview == i,
                [i] { preview = i; });
         button(l, y + 173, 126, 30, vector<string>{"Mint", "Apricot", "Lilac"}[i], pref.color == i,
                [i] { pref.color = i; });
         c.box(l + 9, y + 182, 12, 12, 6, palettes[i].fill);
-        button(l, y + 211, 126, 28, vector<string>{"80 %", "100 %", "125 %"}[i], pref.size == i,
+        button(l, y + 211, 126, 28, vector<string>{"Size 80 %", "Size 100 %", "Size 125 %"}[i], pref.size == i,
                [i] { pref.size = i; });
     }
     title(260, "Position");
-    button(144, y + 246, 123, 28, "Monitor " + to_string(pref.screen + 1), false, [] {
-        pref.screen = (pref.screen + 1) % screenCount;
+    button(144, y + 246, 123, 28, "Monitor " + to_string(shownScreen + 1), false, [] {
+        pref.screen = (shownScreen + 1) % screenCount;
         pref.moved = false;
     });
     button(276, y + 246, 129, 28, "Always on top", pref.top, [] { pref.top = !pref.top; });
@@ -272,21 +291,24 @@ Canvas paint(Ms now, float scale, Chime &chime) {
                    pref.anchor = i;
                    pref.moved = false;
                });
-    button(299, y + 280, 106, 28, to_string(pref.margin) + " px", false, [] {
+    button(299, y + 280, 106, 28, "Margin " + to_string(pref.margin) + " px", false, [] {
         pref.margin = (pref.margin + 8) % 40;
         pref.moved = false;
-    });
+    }, 12);
     c.label(209, y + 323,
             wayland && !layer.surface ? "Use a Wayland window rule for position and pinning." : "", 11,
             t.ink);
     title(350, "Sound");
     button(144, y + 336, 123, 28, "Mute", pref.mute, [] { pref.mute = !pref.mute; });
     button(276, y + 336, 129, 28, "Play sample", false,
-           [&chime] { chime.play(pref.mute ? 0 : pref.volume); }, 12);
+           [&chime] { chime.play(pref.volume); }, 12);
     button(13, y + 371, 78, 27, "−", false, [] { pref.volume = max(0, pref.volume - 5); });
-    c.box(102, y + 382, 155, 6, 3, t.empty);
+    volumeBar = {102, y + 371, 155, 27};
+    c.box(volumeBar.x, y + 382, volumeBar.w, 6, 3, t.empty);
+    float level = volumeBar.w * pref.volume / 100.f;
     if (pref.volume)
-        c.box(102, y + 382, 1.55 * pref.volume, 6, 3, t.fill);
+        c.box(volumeBar.x, y + 382, level, 6, 3, t.fill);
+    c.box(volumeBar.x + level - 7, y + 378, 14, 14, 7, t.fill);
     c.label(292, y + 385, to_string(pref.volume) + " %", 13, t.ink);
     button(327, y + 371, 78, 27, "+", false, [] { pref.volume = min(100, pref.volume + 5); });
     title(421, "Shortcut");
@@ -361,13 +383,24 @@ void draw(Ms now, Chime &chime) {
     } else
         c = paint(now, c.s, chime);
     auto s = surface(c);
-    static int lastW = 0, lastH = 0, lastX = -1;
-    if (lastW != c.w || lastH != c.h || lastX != widgetX) {
-        if (!layer.surface)
-            SDL_SetWindowShape(win, s);
+    static int lastW = 0, lastH = 0, lastX = -1, lastBaseW = 0, lastBaseH = 0, lastAbove = 0;
+    if (lastW != c.w || lastH != c.h || lastX != widgetX || lastBaseW != baseW || lastBaseH != baseH ||
+        lastAbove != controlsAbove) {
+        if (!layer.surface) {
+            // SDL multiplies every frame by the shape, so it must hold only the outline, not this frame's content.
+            Canvas outline = c;
+            for (auto &pixel : outline.pixels)
+                pixel = pixel >> 24 ? 0xffffffff : 0;
+            auto shape = surface(outline);
+            SDL_SetWindowShape(win, shape);
+            SDL_DestroySurface(shape);
+        }
         lastW = c.w;
         lastH = c.h;
         lastX = widgetX;
+        lastBaseW = baseW;
+        lastBaseH = baseH;
+        lastAbove = controlsAbove;
     }
     auto tex = SDL_CreateTextureFromSurface(renderer, s);
     SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_NONE);
@@ -381,16 +414,19 @@ void draw(Ms now, Chime &chime) {
         SDL_SetTextureAlphaModFloat(tex, visibility.value);
     }
     if (!settings && timerModel.state != Timer::Pick && H > baseH && (drawer.active || !drawer.to)) {
-        float edge = baseH * float(height) / H;
-        SDL_FRect top{0, 0, float(width), edge}, src{0, edge, float(width), height - edge};
-        SDL_FRect topDst{dst.x, dst.y, dst.w, edge * z};
-        SDL_RenderTexture(renderer, tex, &top, &topDst);
+        float edge = (controlsAbove ? controlsAbove : baseH) * float(height) / H;
+        SDL_FRect upper{0, 0, float(width), edge}, lower{0, edge, float(width), height - edge};
+        auto &widget = controlsAbove ? lower : upper, &controls = controlsAbove ? upper : lower;
+        SDL_FRect widgetDst{dst.x, dst.y + widget.y * z, dst.w, widget.h * z};
+        SDL_RenderTexture(renderer, tex, &widget, &widgetDst);
         float progress = drawer.value;
         float offset = (8 * (1 - progress) - 1.4f * sin(3.14159265f * progress)) * width / W;
-        SDL_FRect panel{dst.x, dst.y + (edge + offset) * z, dst.w, src.h * z};
+        if (controlsAbove)
+            offset = -offset;
+        SDL_FRect controlsDst{dst.x, dst.y + (controls.y + offset) * z, dst.w, controls.h * z};
         SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
         SDL_SetTextureAlphaModFloat(tex, progress * visibility.value);
-        SDL_RenderTexture(renderer, tex, &src, &panel);
+        SDL_RenderTexture(renderer, tex, &controls, &controlsDst);
     } else
         SDL_RenderTexture(renderer, tex, nullptr, &dst);
     SDL_RenderPresent(renderer);
@@ -422,7 +458,8 @@ int main(int, char **) {
 #else
 struct EventLoop {
     Chime chime;
-    bool dirty = true, visible = true, mouseDown = false, dragging = false, pointerInside = false;
+    bool dirty = true, visible = true, mouseDown = false, dragging = false, pointerInside = false,
+         draggingVolume = false;
     Uint64 previousPress = 0, ignorePressesUntil = 0;
     float pressX = 0, pressY = 0;
     int pressedButton = -1;
@@ -433,6 +470,12 @@ struct EventLoop {
             if (buttons[i].contains(x / coordinates, y / coordinates))
                 return i;
         return -1;
+    }
+
+    void setVolume(float x) {
+        float level = (x / coordinates - volumeBar.x) / volumeBar.w;
+        pref.volume = clamp(int(round(level * 20)) * 5, 0, 100);
+        dirty = true;
     }
 
     void commitChanges() {
@@ -451,8 +494,11 @@ struct EventLoop {
     void activateButton(int id) {
         if (id >= 0 && id < int(buttons.size())) {
             auto action = buttons[id].action;
+            bool confirming = quitArmed;
             recording = false;
             action();
+            if (confirming)
+                quitArmed = false;
             commitChanges();
         }
     }
@@ -660,7 +706,7 @@ struct EventLoop {
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             keyboard = false;
-            recording = false;
+            recording = quitArmed = false;
             if (!pointerInside && expanded)
                 hoverDeadline = systemMs() + 300;
             dirty = true;
@@ -691,10 +737,24 @@ struct EventLoop {
             pressX = e.button.x;
             pressY = e.button.y;
             pressedButton = buttonAt(pressX, pressY);
+            draggingVolume = settings && pressedButton < 0 && pressX >= (volumeBar.x - 7) * coordinates &&
+                             pressX < (volumeBar.x + volumeBar.w + 7) * coordinates &&
+                             pressY >= volumeBar.y * coordinates &&
+                             pressY < (volumeBar.y + volumeBar.h) * coordinates;
+            if (draggingVolume) {
+                recording = quitArmed = false;
+                setVolume(pressX);
+            }
             break;
         case SDL_EVENT_MOUSE_MOTION: {
+            if (mouseDown && draggingVolume) {
+                if (settings)
+                    setVolume(e.motion.x);
+                break;
+            }
             if (mouseDown && !wayland && (pressedButton < 0 || timerModel.state == Timer::Done) &&
-                (pressY < baseH * coordinates || pickerOpen())) {
+                ((pressY >= controlsAbove * coordinates && pressY < (controlsAbove + baseH) * coordinates) ||
+                 pickerOpen())) {
                 float dx = e.motion.x - pressX, dy = e.motion.y - pressY;
                 if (dragging || abs(dx) + abs(dy) > 4) {
                     dragging = true;
@@ -715,16 +775,19 @@ struct EventLoop {
             if (!mouseDown || e.button.button != SDL_BUTTON_LEFT)
                 break;
             mouseDown = false;
-            if (dragging) {
+            if (draggingVolume) {
+                draggingVolume = false;
+                commitChanges();
+            } else if (dragging) {
                 place();
                 pref.save(config);
                 dirty = true;
             } else if (pressedButton == buttonAt(e.button.x, e.button.y)) {
                 if (pressedButton >= 0) {
-                    bool picker = pickerOpen();
+                    bool picker = pickerOpen(), confirming = quitArmed;
                     activateButton(pressedButton);
-                    // The second click of a double click would land on a duration.
-                    if (!picker && pickerOpen())
+                    // The second click of a double click would land on a duration or confirm quitting.
+                    if ((!picker && pickerOpen()) || (!confirming && quitArmed))
                         ignorePressesUntil = SDL_GetTicksNS() + 400000000;
                 } else if (timerModel.state != Timer::Pick && !settings) {
                     expanded = true;

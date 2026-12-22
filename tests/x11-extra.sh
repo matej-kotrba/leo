@@ -30,7 +30,7 @@ sleep .2
 xdotool mousemove --window "$id" 286 105 click 1
 sleep .5
 if ! kill -0 "$pid"; then wait "$pid";exit 1;fi
-xdotool getwindowgeometry "$id" |grep 418x586
+xdotool getwindowgeometry "$id" |grep 418x605
 xdotool key Escape
 sleep .3
 xdotool key ctrl+alt+m
