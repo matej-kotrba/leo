@@ -510,6 +510,10 @@ struct EventLoop {
         if (displayX || wayland)
             timeout = schedule::limitWait(timeout, 100);
 #endif
+#ifdef __APPLE__
+        // SDL turns SIGTERM into a quit event only between waits, and Cocoa's endless wait never returns.
+        timeout = schedule::limitWait(timeout, 500);
+#endif
         return visibility.active || drawer.active || morph ? 16 : timeout;
     }
 

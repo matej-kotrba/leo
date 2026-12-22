@@ -41,6 +41,9 @@ struct Canvas {
 
     void box(float x, float y, float width, float height, float radius, int color, int alpha = 255,
              float fillFraction = 1) {
+        // Without this, a bottom edge between two pixels still gets a row painted.
+        if (fillFraction <= 0)
+            return;
         x *= s;
         y *= s;
         width *= s;

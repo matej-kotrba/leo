@@ -92,7 +92,7 @@ cli) # second launch of the same copy, like typing `leo 15`
   echo "exit=$rc"; sleep 0.6
   ;;
 stop)
-  # An idle leo can sit on SIGTERM until its next UI event, so escalate after 3 s.
+  # leo quits on SIGTERM within about half a second. SIGKILL is only a fallback: seeing it is a bug.
   if p=$(pid); then
     kill "$p"; n=0
     while kill -0 "$p" 2>/dev/null; do
