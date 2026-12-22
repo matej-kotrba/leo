@@ -742,9 +742,12 @@ int main(int argc, char **argv) {
         cerr << SDL_GetError();
         return 1;
     }
+#ifndef __APPLE__
+    // On macOS this would replace the padded bundle icon in the Dock.
     auto ic = SDL_CreateSurfaceFrom(128, 128, SDL_PIXELFORMAT_RGBA32, seal, 512);
     SDL_SetWindowIcon(win, ic);
     SDL_DestroySurface(ic);
+#endif
     renderer = SDL_CreateRenderer(win, nullptr);
     if (!renderer && layer.surface) {
         layer.surface = nullptr;
